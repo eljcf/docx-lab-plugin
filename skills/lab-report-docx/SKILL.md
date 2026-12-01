@@ -10,8 +10,8 @@ description: >-
 # Lab Report DOCX & PDF Workflow
 
 Always patch an existing `.docx` lab report template **in-place** using
-`docx-lab-plugin` instead of rebuilding from Markdown/Pandoc or generating a
-fresh `.docx` with `python-docx`. In-place OOXML patching preserves university
+`docx-lab-plugin` instead of regenerating the report from scratch or plain
+intermediate markup. In-place OOXML patching preserves institutional
 headers, footers, page numbers, different-first-page layouts, cover underlines,
 table borders, cell margins, and teacher signature blocks.
 
@@ -130,7 +130,7 @@ and inspect for:
 
 - Never overwrite the user's original template `.docx`; always write to a new
   `output_path`.
-- Never use `pandoc` or scratch `Document()` creation to replace an existing
-  institutional `.docx` template.
+- Avoid regenerating an existing institutional `.docx` template from plain
+  markup or blank document builders when strict layout fidelity is required.
 - Always run with `sanitize_wps=True` unless the user explicitly asks for raw
   unsanitized output.

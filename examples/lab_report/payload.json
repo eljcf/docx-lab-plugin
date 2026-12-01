@@ -1,0 +1,72 @@
+{
+  "cover_fields": {
+    "专业": "网络空间安全",
+    "报告人": "张明远",
+    "学号": "2026150042",
+    "班级": "网安2班",
+    "实验时间": "2026年5月10日",
+    "实验报告提交时间": "2026年5月12日"
+  },
+  "sections": {
+    "实验步骤与结果": [
+      {
+        "type": "subheading",
+        "text": "1. 配置 iptables 禁止访问 FTP 服务（TCP 21 端口）"
+      },
+      {
+        "type": "paragraph",
+        "text": "登录实验防火墙节点（192.168.10.10），先清空现有过滤规则链，再在 INPUT 与 OUTPUT 链中分别添加丢弃 TCP 21 端口控制连接的 DROP 规则，随后从客户端节点发起 FTP 连接验证拦截效果。"
+      },
+      {
+        "type": "code",
+        "text": "iptables -F && iptables -X\niptables -A INPUT -p tcp --dport 21 -j DROP\niptables -A OUTPUT -p tcp --sport 21 -j DROP\niptables -L -n --line-numbers"
+      },
+      {
+        "type": "paragraph",
+        "text": "验证结果：规则生效后，客户端执行 ftp 192.168.10.10 返回 Connection timed out，说明防火墙已成功拦截外部 FTP 访问请求，如图 1 所示。"
+      },
+      {
+        "type": "image",
+        "path": "screenshots/shot_1_ftp_block.png",
+        "caption": "图 1  配置 iptables 禁止访问 FTP 服务及客户端连接超时验证",
+        "max_width_ratio": 0.92
+      },
+      {
+        "type": "subheading",
+        "text": "2. 配置 iptables 禁止访问 ICMP Ping 探测"
+      },
+      {
+        "type": "paragraph",
+        "text": "在 INPUT 链追加针对 ICMP Echo Request（类型 8）报文的 DROP 规则，屏蔽外部主机的 ping 存活探测，并通过 iptables -L INPUT -n -v 核对命中数据包与字节计数。"
+      },
+      {
+        "type": "code",
+        "text": "iptables -A INPUT -p icmp --icmp-type echo-request -j DROP\niptables -L INPUT -n -v --line-numbers"
+      },
+      {
+        "type": "paragraph",
+        "text": "验证结果：客户端执行 ping -c 4 192.168.10.10 后 4 个探测包全部丢失（100% packet loss），防火墙规则 #2 计数器准确增长至 4 pkts / 336 bytes，如图 2 所示。"
+      },
+      {
+        "type": "image",
+        "path": "screenshots/shot_2_ping_block.png",
+        "caption": "图 2  配置 iptables 禁止 ICMP Ping 探测及规则命中统计截图",
+        "max_width_ratio": 0.92
+      }
+    ],
+    "实验结论": [
+      {
+        "type": "paragraph",
+        "text": "本次实验完成了 Linux netfilter/iptables 包过滤防火墙核心规则的配置与验证。通过在 INPUT/OUTPUT 链精确匹配传输层端口（TCP 21）与网络层 ICMP 报文类型（echo-request），成功阻断了非授权的 FTP 连接与 Ping 主机探测。"
+      },
+      {
+        "type": "paragraph",
+        "text": "收获与思考：第一，iptables 规则按自上而下顺序匹配，生产环境应遵循“默认拒绝、按需放行”的最小权限原则；第二，DROP 静默丢包有助于减少边界暴露，而 REJECT 能更快反馈拒绝原因，需按安全域合理选择；第三，结合 -v 计数器与 -j LOG 可高效完成异常流量审计与规则排错。"
+      }
+    ]
+  },
+  "keep_together_headings": [
+    "指导教师批阅意见",
+    "备注"
+  ]
+}

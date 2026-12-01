@@ -1,154 +1,189 @@
+<div align="center">
+
+<img src="assets/logo.svg" alt="docx-lab-plugin logo" width="88" height="88" />
+
 # docx-lab-plugin
+
+**In-place OOXML template filling, WPS Office compatibility sanitization, and Word-free PDF export for structured `.docx` reports.**
 
 [![CI](https://github.com/eljcf/docx-lab-plugin/actions/workflows/ci.yml/badge.svg)](https://github.com/eljcf/docx-lab-plugin/actions/workflows/ci.yml)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/downloads/)
+[![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-4B5563.svg)](#quick-start)
 [![License: MIT](https://img.shields.io/badge/license-MIT-10B981.svg)](./LICENSE)
-[![WPS Office Safe](https://img.shields.io/badge/WPS%20Office-7--Point%20Sanitized-F97316.svg)](#wps-office-7-point-compatibility-checklist)
-[![PDF Engine: Rust dxpdf](https://img.shields.io/badge/PDF%20Engine-Rust%20dxpdf-DEA584.svg)](#为什么原位-ooxml--rust-dxpdf-完胜-pandoc-与从头重建)
-[![MCP Ready](https://img.shields.io/badge/MCP-FastMCP%20Stdio-6366F1.svg)](#mcp--ai-agent-插件集成)
 
-**原位无损 OOXML 实验报告模板填充、WPS Office 深度兼容清洗与免 Word 高保真 PDF 渲染工具包**（CLI + Python SDK + MCP Server + Antigravity Plugin）。
+**English** | [简体中文](./README_zh-CN.md)
 
-专为高校课程实验报告、工程测试报告与结构化 Word（`.docx`）表格模板打造：直接基于原模板 XML 树进行原位补丁式填充，100% 保留页眉页脚、首页不同、粗外框细内框、封面多槽下划线与教师批阅栏，自动执行 **7 项 WPS Office 兼容性清洗** 与 **12 项底层 OOXML 审计**，并通过内置 **Rust + Skia (`dxpdf`)** 引擎在 Windows / macOS / Linux 上无需安装 Microsoft Word 或 WPS 即可一键输出高保真 PDF 与逐页 PNG 预览图。
+[What It Solves](#what-problem-we-solve) &#183;
+[Visual Showcase](#visual-showcase) &#183;
+[How It Works](#how-it-works) &#183;
+[Quick Start](#quick-start) &#183;
+[MCP & Plugin](#mcp-server--ai-agent-plugin) &#183;
+[Evaluation](#evaluation--benchmarks) &#183;
+[Contributing](#contributing)
+
+</div>
 
 ---
 
-## 架构概览 / Architecture
+## Visual Showcase
+
+Generated directly from the bundled [`examples/lab_report/`](./examples/lab_report/) fixture — **zero Microsoft Word, zero WPS Office, zero manual formatting** (click any page to open the full [`output_example.pdf`](./examples/lab_report/output_example.pdf)):
+
+<table>
+  <thead>
+    <tr>
+      <th align="center" width="50%">Before — Raw Template (<code>template.docx</code>)</th>
+      <th align="center" width="50%">After — In-Place Fill &amp; WPS Sanitize (<code>output_example.pdf</code>)</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td align="center">
+        <a href="./examples/lab_report/template.docx">
+          <img src="./docs/assets/before_template_page1.png" alt="Raw template page 1 showing blank multi-slot cover underlines and body table leaking onto cover page" width="380" />
+        </a>
+      </td>
+      <td align="center">
+        <a href="./examples/lab_report/output_example.pdf">
+          <img src="./docs/assets/showcase/page_01.png" alt="Sanitized page 1 showing isolated cover page with filled fields and intact multi-slot underlines" width="380" />
+        </a>
+      </td>
+    </tr>
+    <tr>
+      <td><sub>Blank fragmented cover slots · missing hard break pulls body table onto Page 1 · <code>7/12</code> audit</sub></td>
+      <td><sub>Isolated cover page · all 3 independent underlines intact on <code>报告人/学号/班级</code> · <code>12/12</code> audit PASS</sub></td>
+    </tr>
+  </tbody>
+</table>
+
+| [![Page 1: Cover](./docs/assets/showcase/page_01.png)](./examples/lab_report/output_example.pdf) | [![Page 2: Body & Code](./docs/assets/showcase/page_02.png)](./examples/lab_report/output_example.pdf) | [![Page 3: Figures](./docs/assets/showcase/page_03.png)](./examples/lab_report/output_example.pdf) | [![Page 4: Sign-Off](./docs/assets/showcase/page_04.png)](./examples/lab_report/output_example.pdf) |
+| :---: | :---: | :---: | :---: |
+| **Page 1** · Isolated Cover | **Page 2** · Cloned Body & Code | **Page 3** · Fitted Screenshots | **Page 4** · Intact Sign-Off |
+
+<details>
+<summary>Reproduce this exact 4-page PDF from the bundled example</summary>
+
+```bash
+uv run --extra preview docx-lab fill \
+  examples/lab_report/template.docx \
+  examples/lab_report/payload.json \
+  -o /tmp/example_filled.docx \
+  --audit \
+  --pdf /tmp/example_filled.pdf
+```
+
+</details>
+
+---
+
+## What Problem We Solve
+
+Automating university lab reports, QA test reports, and institutional Word forms runs into four recurring engineering challenges:
+
+1. **Preserving untagged institutional templates**: Real-world `.docx` templates carry headers/footers, different-first-page rules, outer-thick/inner-thin table borders, custom cell margins, fragmented cover runs, multi-slot underline lines (`报告人：___ 学号：___ 班级：___`), and fixed teacher sign-off blocks — without pre-authored template tags.
+2. **Preventing WPS Office rendering drift**: Documents that open cleanly in Microsoft Word often break in WPS Office due to missing trailing-space underlines, floating image shifts, unsynced `tblGrid`/`tcW` column widths, `hRule="exact"` row clipping, East Asian font fallbacks, or duplicate drawing node IDs.
+3. **Exporting high-fidelity PDFs without Word or WPS installed**: Many Windows, macOS, Linux, and CI environments do not have desktop office suites installed, blocking automated PDF delivery and page-level visual inspection.
+4. **Giving AI agents a deterministic document interface**: Coding agents excel at running experiments, capturing screenshots, and emitting structured JSON — not hand-authoring fragile OOXML trees.
+
+---
+
+## How It Works
 
 ```mermaid
 flowchart LR
-    T["原始模板 (.docx)"] --> I["1. Inspector\n扫描封面槽位 / 表格红字提示 / WPS 风险"]
-    I --> P["2. AI Agent / JSON Payload\ncover_fields + sections + keep_together"]
-    P --> F["3. In-Place OOXML Patcher\n克隆样式 DNA / 保留下划线 / 内嵌缩略图与代码块"]
-    F --> S["4. WPS 7-Point Sanitizer\nulTrailSpace / 硬分页 / fixed 网格 / 防截断 / 唯一 ID"]
-    S --> A["5. 12-Point OOXML Auditor\nZIP+XML 全项体检 (12/12 PASS)"]
-    A --> C["6. PDF Converter\nRust+Skia dxpdf (主引擎) / LibreOffice (自动回退)"]
-    C --> V["高保真 PDF + PyMuPDF 逐页 PNG 视觉验收"]
+    T["Source Template (.docx)"] --> I["1. Inspector\nCover slots · red hints · WPS diagnostics"]
+    I --> P["2. Structured JSON Payload\ncover_fields · sections · keep_together"]
+    P --> F["3. In-Place OOXML Patcher\nStyle-DNA clone · run-level underlines · inline figures"]
+    F --> S["4. 7-Point WPS Sanitizer\nulTrailSpace · hard break · fixed grid · unique IDs"]
+    S --> A["5. 12-Point OOXML Auditor\nHardened ZIP/XML check (12/12 PASS)"]
+    A --> C["6. Word-Free PDF Exporter\nRust+Skia dxpdf · LibreOffice fallback · PNG previews"]
 ```
 
+### Design Principles
+
+- **In-Place OOXML Surgery**: Mutates only target cover runs and fillable table cells while leaving untouched XML parts (headers, footers, page numbers, borders, cell margins, signature rows) byte-faithful.
+- **Style-DNA Cloning**: Automatically extracts `<w:pPr>` and `<w:rPr>` from existing body paragraphs inside the template so newly inserted paragraphs match native typography, indentation, and line spacing.
+- **Built-In WPS Hygiene & Deterministic Auditing**: Applies 7 targeted OOXML compatibility passes before saving and verifies 12 structural invariants via `audit_docx()` (with `--strict` exit-code gating for CI).
+- **Zero-Suite Cross-Platform PDF Rendering**: Uses prebuilt [`dxpdf`](https://github.com/nerdy-pro/dxpdf) wheels (Rust + Skia) by default across Windows, macOS, and Linux, with automatic fallback to local LibreOffice (`soffice`) when `engine="auto"`.
+
+<details>
+<summary>View all 7 WPS sanitization passes &amp; 12 automated OOXML audit checks</summary>
+
+| # | Sanitization Pass / Audit Check | What It Guarantees |
+| :-: | :--- | :--- |
+| 1 | `w:compat/w:ulTrailSpace` (`wps_ul_trail_space`) | Keeps trailing spaces underlined on cover lines in WPS Office |
+| 2 | Hard cover page break (`cover_page_break`) | Injects `<w:br w:type="page"/>` cleanly before the first table so Page 1 never pulls body rows up |
+| 3 | Fixed table layout (`table_fixed_layout`) | Writes `<w:tblLayout w:type="fixed"/>` in strict `CT_TblPr` schema order and syncs `tblGrid`/`tcW` safely with `gridSpan`/`vMerge` |
+| 4 | Row height & split hygiene (`exact_row_height`) | Relaxes `hRule="exact"` to `"atLeast"` on long/content cells to prevent clipping; adds `w:cantSplit` to compact tail blocks (`指导教师批阅意见`, `备注`) |
+| 5 | Inline container-fitted images (`inline_images_only`, `image_width_fit`) | Enforces `wp:inline` (`anchor=0`), computes exact inner cell width (`tcW - leftMar - rightMar`) via native PNG/JPEG header parsing, caps portrait height (`<= 11.5 cm`), and glues captions with `keep_with_next` |
+| 6 | Globally unique drawing IDs (`unique_drawing_ids`) | Re-indexes all `wp:docPr` and `pic:cNvPr` nodes to prevent repair warnings in Word/WPS |
+| 7 | Explicit East Asian fonts & integrity (`east_asia_font_coverage`, `no_residual_red_hints`, `xml_and_media_integrity`, `header_footer_integrity`, `table_borders`) | Writes `w:eastAsia`/`w:ascii`/`w:hAnsi` on edited runs, clears red instructional prompts, verifies zero dangling media `rId`s with XXE-hardened XML parsing, and confirms zero phantom header/footer XML parts |
+
+</details>
+
 ---
 
-## 为什么原位 OOXML + Rust `dxpdf` 完胜 Pandoc 与从头重建
+## Quick Start
 
-| 维度 | Pandoc / Markdown 转 DOCX | Python 从头新建 `Document()` | **`docx-lab-plugin` 原位 OOXML + `dxpdf`** |
-| :--- | :--- | :--- | :--- |
-| **原模板页眉 / 页脚 / 页码 / 首页不同** | 丢失或需繁琐参考模板 | 需手工重绘，极易偏移 | **100% 原样保留** |
-| **表格粗外框 / 细内框 / 单元格边距** | 退化为默认细线 | 样式漂移 (`DRIFT`) | **逐像素保真 (`EXACT`)** |
-| **封面多槽下划线 (`报告人/学号/班级`)** | 无法表达 | 常破坏独立下划线 run | **精准替换各槽位并保留独立下划线** |
-| **WPS Office 兼容性** | 经常列宽漂移、空格下划线消失 | 常遗漏 `tblLayout=fixed` / `ulTrailSpace` / 唯一 ID | **内置 7 项 WPS 深度清洗 + 12 项自动审计** |
-| **免 Word / WPS 生成高保真 PDF** | 依赖 LaTeX / Typst（样式与学校模板完全不同） | 无法直接转 PDF | **内置 Rust+Skia `dxpdf`，跨平台秒级出图，支持 LibreOffice 自动回退** |
-| **AI Agent 自动化闭环** | 缺乏模板槽位自省 | 无结构化协议 | **原生 CLI + FastMCP Server + Antigravity Skill** |
+Requires **Python 3.10+** and [`uv`](https://docs.astral.sh/uv/). Works identically on **Windows, macOS, and Linux** — no Microsoft Word, WPS Office, or Rust toolchain needed.
 
----
-
-## 快速开始 / Quickstart (Windows & macOS & Linux)
-
-项目使用 [`uv`](https://docs.astral.sh/uv/) 进行跨平台依赖管理，支持 **Python 3.10+**。
-
-### 1. 安装环境
+### 1. Install
 
 ```bash
 git clone https://github.com/eljcf/docx-lab-plugin.git
 cd docx-lab-plugin
 
-# 安装核心依赖（含 python-docx, lxml, dxpdf, mcp）
+# Core CLI, SDK, MCP server, and Rust dxpdf PDF engine
 uv sync
 
-# 如需渲染 PDF 逐页 PNG 预览图，附加 preview 扩展（含 PyMuPDF）
+# Optional: add PyMuPDF for PNG page previews & evaluation script
 uv sync --extra preview
 ```
 
-### 2. CLI 四步工作流
-
-以下命令在 **macOS / Linux (zsh/bash)** 与 **Windows (PowerShell)** 中完全一致（CLI 已内置 Windows GBK/UTF-8 控制台安全配置，不会因中文输出崩溃）：
-
-#### (1) 扫描模板槽位与 WPS 风险 (`inspect`)
+### 2. Run on the Bundled Example (`examples/lab_report/`)
 
 ```bash
-uv run docx-lab inspect template.docx --out slots.json
+# Step 1: Inspect fillable cover fields, table sections, and WPS risks
+uv run docx-lab inspect examples/lab_report/template.docx --out slots.json
+
+# Step 2: Fill in-place, sanitize for WPS, run 12-point audit, and export PDF
+uv run docx-lab fill examples/lab_report/template.docx examples/lab_report/payload.json \
+  -o report_filled.docx \
+  --audit \
+  --pdf report_filled.pdf
+
+# Step 3: Gate in CI or render 150 DPI PNG previews for visual verification
+uv run docx-lab audit report_filled.docx --strict
+uv run --extra preview docx-lab pdf report_filled.docx -o report_filled.pdf --preview-dir ./previews --dpi 150
 ```
 
-#### (2) 准备结构化填充 Payload (`payload.json`)
+> [!TIP]
+> **Windows PowerShell**: Replace `\` line continuations with `` ` `` (backtick) or run each command on a single line. Relative image paths in `payload.json` support both `/` and `\` separators, and CLI stdio automatically configures UTF-8 safely on Windows consoles.
+
+<details>
+<summary>Expected JSON output from Step 2 (abbreviated)</summary>
 
 ```json
 {
-  "cover_fields": {
-    "专业": "计算机科学与技术",
-    "报告人": "张三",
-    "学号": "20230001",
-    "班级": "计科2301",
-    "实验时间": "2026年5月10日",
-    "实验报告提交时间": "2026年5月12日"
-  },
-  "sections": {
-    "实验步骤与结果": [
-      { "type": "subheading", "text": "1. 配置防火墙拦截策略" },
-      { "type": "paragraph", "text": "启用 ufw 并阻断 TCP 21 端口后，验证客户端 FTP 连接被拒绝。" },
-      { "type": "code", "text": "sudo ufw enable\nsudo ufw deny 21/tcp\nsudo ufw status numbered" },
-      {
-        "type": "image",
-        "path": "screenshots/ftp_block.png",
-        "caption": "图 1 防火墙拦截 FTP 端口测试结果",
-        "max_width_ratio": 0.92
-      }
-    ],
-    "实验结论": [
-      { "type": "paragraph", "text": "本次实验成功验证了防火墙策略在端口级与 ICMP 层的精确控制能力。" }
-    ]
-  },
-  "keep_together_headings": ["指导教师批阅意见", "备注"]
+  "output_path": "report_filled.docx",
+  "filled_cover_fields": ["专业", "报告人", "学号", "班级", "实验时间", "实验报告提交时间"],
+  "filled_sections": ["实验步骤与结果", "实验结论"],
+  "images_inserted": 2,
+  "sanitized": true,
+  "audit": { "passed": true, "pass_count": 12, "total_checks": 12, "issues": [] },
+  "pdf": { "pdf_path": "report_filled.pdf", "engine": "dxpdf", "size_bytes": 406582, "elapsed_ms": 286.2 }
 }
 ```
 
-#### (3) 原位填充 + WPS 清洗 + 自动审计 + 一步导出 PDF (`fill`)
+</details>
 
-```bash
-# macOS / Linux
-uv run docx-lab fill template.docx payload.json \
-  -o report_filled.docx \
-  --audit \
-  --pdf report_filled.pdf \
-  --engine auto
-
-# Windows PowerShell
-uv run docx-lab fill .\template.docx .\payload.json `
-  -o .\report_filled.docx `
-  --audit `
-  --pdf .\report_filled.pdf `
-  --engine auto
-```
-
-#### (4) 独立审计 (`audit`) 与 PDF / PNG 预览导出 (`pdf`)
-
-```bash
-# 严格模式审计（任意一项未通过返回退出码 1，适合 CI / 自动化门禁）
-uv run docx-lab audit report_filled.docx --strict
-
-# 将任意 .docx 转为 PDF 并输出 150 DPI 逐页 PNG 预览图
-uv run --extra preview docx-lab pdf report_filled.docx \
-  -o report_filled.pdf \
-  --engine auto \
-  --preview-dir ./previews \
-  --dpi 150
-```
-
-> **提示**：`--engine` 支持 `auto`（默认优先 `dxpdf`，失败或缺失时自动回退系统 LibreOffice）、`dxpdf`（强制使用 Rust+Skia 引擎）和 `libreoffice`（自动探测 PATH 及 Windows/macOS 标准安装路径中的 `soffice`）。
-
----
-
-## Python SDK 用法
+### 3. Python SDK
 
 ```python
-from docx_lab_plugin import (
-    inspect_docx,
-    fill_docx_inplace,
-    audit_docx,
-    convert_to_pdf,
-    render_pdf_pages,
-)
+from docx_lab_plugin import audit_docx, convert_to_pdf, fill_docx_inplace, inspect_docx, render_pdf_pages
 
-slots = inspect_docx("template.docx")
-summary = fill_docx_inplace("template.docx", payload, "report_filled.docx", sanitize_wps=True)
+slots = inspect_docx("examples/lab_report/template.docx")
+summary = fill_docx_inplace("examples/lab_report/template.docx", payload, "report_filled.docx", sanitize_wps=True)
 audit = audit_docx("report_filled.docx")
 assert audit["passed"], audit["issues"]
 
@@ -158,111 +193,94 @@ png_pages = render_pdf_pages("report_filled.pdf", "previews", dpi=150)
 
 ---
 
-## MCP & AI Agent 插件集成
+## MCP Server & AI Agent Plugin
 
-本仓库同时是一个标准的 **Antigravity Plugin Bundle**（包含 `plugin.json`、`mcp_config.json`、`skills/lab-report-docx/SKILL.md`、`assets/logo.svg`）以及通用的 **FastMCP Stdio Server**（入口命令 `docx-lab-mcp`）。
+This repository ships simultaneously as a **FastMCP stdio server** (`docx-lab-mcp`, compatible with `mcp` v1 and v2) and a ready-to-load **Antigravity Plugin Bundle** (`plugin.json`, `mcp_config.json`, `skills/lab-report-docx/SKILL.md`, `assets/logo.svg`).
 
-### 暴露的 4 个 MCP 工具
-
-| MCP 工具名 | 功能说明 |
+| MCP Tool | Purpose |
 | :--- | :--- |
-| `inspect_docx_template` | 扫描模板封面字段、表格区块、红字提示、单元格可用宽度与 WPS 风险诊断 |
-| `fill_docx_report` | 按 JSON Payload 原位填充模板，默认开启 WPS 清洗并附带 12 项审计结果，可选一步导出 PDF |
-| `audit_docx_wps` | 对任意 `.docx` 执行 12 项底层 OOXML 保真度与 WPS 兼容性审计 |
-| `convert_docx_to_pdf` | 使用 `dxpdf` / LibreOffice 转出 PDF，并支持输出逐页 PNG 供 Agent 视觉复核 |
+| `inspect_docx_template` | Discover cover slots, fillable table sections, red prompts, usable cell widths, and WPS diagnostics |
+| `fill_docx_report` | Patch template in-place from JSON payload, run WPS sanitization + 12-point audit, and optionally export PDF |
+| `audit_docx_wps` | Run the 12-point OOXML & WPS compatibility audit on any `.docx` file |
+| `convert_docx_to_pdf` | Export PDF (`auto` / `dxpdf` / `libreoffice`) and optionally render PNG pages for agent visual checks |
 
-### 1. Antigravity Plugin（开箱即用）
+- **Antigravity Plugin**: Clone or symlink this repo into `~/.gemini/config/plugins/docx-lab-plugin` (or `.agents/plugins/docx-lab-plugin`).
+- **Claude Code**:
+  ```bash
+  claude mcp add docx-lab-plugin -- uv run --directory /ABSOLUTE/PATH/TO/docx-lab-plugin docx-lab-mcp
+  ```
+- **Verify locally with MCP Inspector**:
+  ```bash
+  npx @modelcontextprotocol/inspector uv run --directory /ABSOLUTE/PATH/TO/docx-lab-plugin docx-lab-mcp
+  ```
 
-将本仓库克隆或软链接到 Antigravity 插件目录（全局 `~/.gemini/config/plugins/docx-lab-plugin` 或工作区 `.agents/plugins/docx-lab-plugin`），Antigravity 会自动加载：
-- `plugin.json`：插件元信息与 3 条快捷提示词
-- `skills/lab-report-docx/SKILL.md`：4 步闭环实验报告生成与视觉验收工作流
-- `mcp_config.json`：自动通过 `uv run --directory "${PLUGIN_DIR}" docx-lab-mcp` 启动 MCP 服务
-
-> **Windows & macOS 注意事项**：确保 `uv` 已在系统 `PATH` 中（`uv --version` 可运行）。在未自动展开 `${PLUGIN_DIR}` 的客户端中，请将 `${PLUGIN_DIR}` 替换为本地仓库的绝对路径。
-
-### 2. Cursor (`.cursor/mcp.json` 或 `~/.cursor/mcp.json`)
-
-```json
-{
-  "mcpServers": {
-    "docx-lab-plugin": {
-      "command": "uv",
-      "args": [
-        "run",
-        "--directory",
-        "/ABSOLUTE/PATH/TO/docx-lab-plugin",
-        "docx-lab-mcp"
-      ]
-    }
-  }
-}
-```
-
-Windows 路径示例（JSON 中使用正斜杠或双反斜杠）：
+<details>
+<summary>Cursor / Claude Desktop JSON configuration (macOS, Linux &amp; Windows)</summary>
 
 ```json
 {
   "mcpServers": {
     "docx-lab-plugin": {
       "command": "uv",
-      "args": [
-        "run",
-        "--directory",
-        "C:/Users/YourName/docx-lab-plugin",
-        "docx-lab-mcp"
-      ]
+      "args": ["run", "--directory", "/ABSOLUTE/PATH/TO/docx-lab-plugin", "docx-lab-mcp"]
     }
   }
 }
 ```
 
-### 3. Claude Code (`.mcp.json` 或 CLI)
+On Windows, pass a forward-slash or escaped path such as `"C:/Users/YourName/docx-lab-plugin"`.
 
-```bash
-# macOS / Linux
-claude mcp add docx-lab-plugin -- uv run --directory /ABSOLUTE/PATH/TO/docx-lab-plugin docx-lab-mcp
-
-# Windows PowerShell
-claude mcp add docx-lab-plugin -- uv run --directory C:\Users\YourName\docx-lab-plugin docx-lab-mcp
-```
+</details>
 
 ---
 
-## WPS Office 7-Point Compatibility Checklist
+## Evaluation & Benchmarks
 
-在中文实验报告场景中，原模板和常规 Python 脚本生成的 `.docx` 在 WPS Office 中极易出现错版。`docx-lab-plugin` 在保存前自动执行以下 **7 项核心清洗**，并通过 `audit_docx()` 进行 **12 项底层 XML 自动化核验**：
+Every metric below is generated by the reproducible evaluation suite ([`eval/run_eval.py`](./eval/run_eval.py)) and committed to [`eval/results/latest.json`](./eval/results/latest.json). See [`BENCHMARKS.md`](./BENCHMARKS.md) for environment details, caveats, and metric formulas.
 
-1. **封面尾随空格下划线保护 (`w:compat/w:ulTrailSpace`)**
-   向 `word/settings.xml` 注入 `w:ulTrailSpace`，解决 WPS 忽略行尾空格下划线导致封面横线变短或断裂的问题。
-2. **封面与正文硬分页隔离 (`<w:br w:type="page"/>`)**
-   在首个正文表格前的最后一段精准注入硬分页符（不产生多余空白页），杜绝正文表格第一行倒灌回封面页。
-3. **固定表格布局与网格严格同步 (`w:tblLayout="fixed"`)**
-   按严格 OOXML `CT_TblPr` Schema 子元素顺序写入 `w:tblLayout w:type="fixed"`，同步 `tblW` / `tblGrid` / `tcW` 且完全兼容合并单元格（`gridSpan` / `vMerge`），杜绝 WPS 表格列宽漂移。
-4. **动态内容行防截断 + 尾部批阅栏防撕裂 (`hRule` / `cantSplit`)**
-   将动态填充行的 `hRule="exact"` 修正为 `"atLeast"` 并移除 `cantSplit`，避免长文本、代码和截图被 WPS 死高截断；同时为 `指导教师批阅意见`、`备注` 等紧凑尾部行添加 `w:cantSplit`，防止跨页撕裂。
-5. **标题防孤立 + 内嵌图片等比缩放与图注绑定 (`wp:inline` + `keep_with_next`)**
-   为表格内节标题设置 `keep_with_next=True` 杜绝页底孤立标题；图片严格采用 `wp:inline` 内嵌定位（禁用浮动 `wp:anchor`），自动按单元格内净宽（`tcW - leftMar - rightMar`）与高度上限等比缩放，并与居中图注强绑定防图文分离。
-6. **全局唯一绘图节点 ID (`wp:docPr` / `pic:cNvPr`)**
-   重新分配全局递增唯一 ID，彻底消除重复 ID 导致的 Word / WPS 打开报错“发现无法读取的内容”。
-7. **显式中文字体声明 (`w:eastAsia`) 与原生代码块样式 (`w:shd` + `w:pBdr`)**
-   克隆原模板正文样式 DNA（`<w:pPr>` / `<w:rPr>`），为全部新增/编辑文本显式写入 `w:eastAsia` / `w:ascii` / `w:hAnsi`；代码块使用 WPS 原生段落底纹与左边框配合安全内边距，避免 `dxpdf` 与 WPS 中文字与边框重叠。
+| Scenario | Audit Before | Audit After | PDF Valid / Pages | Median `dxpdf` Latency (Darwin arm64) | Result |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| `institutional_lab_report` (bundled example) | `7/12` | **`12/12`** | Yes / 4 pages | `191.4 ms` | PASS |
+| `complex_merged_stress` (`gridSpan`/`vMerge`, OMML math, `tblHeader`) | `7/12` | **`12/12`** | Yes / 3 pages | `130.1 ms` | PASS |
+| `edge_no_ref_jpeg_portrait` (no ref body, tall JPEG cap, untouched `exact` row) | — | **`12/12`** | Yes / 2 pages | `97.9 ms` | PASS |
+| `negative_robustness` (corrupt ZIP, strict raw audit, missing image) | — | **3/3 checks** | — | — | PASS |
 
----
-
-## 开发与测试 / Development
+Reproduce all evaluations and the cross-platform `pytest` suite locally:
 
 ```bash
-# 安装测试与预览依赖
-uv sync --extra dev
-
-# 运行全套单元测试与端到端测试
 uv run --extra dev pytest -v
+uv run --extra dev python eval/run_eval.py --check
 ```
 
-CI 会在 **Ubuntu / macOS / Windows** 三平台矩阵上自动运行 `pytest` 与插件清单校验（详见 [`.github/workflows/ci.yml`](./.github/workflows/ci.yml)）。
+---
+
+## Scope, Limitations & Security
+
+- **In Scope**: `.docx` (OOXML) lab reports, technical reports, and structured tabular forms with cover underlines, text, code blocks, PNG/JPEG figures, merged tables, basic OMML math formulas, and headers/footers.
+- **Known Limitations**:
+  - Legacy binary `.doc` files must be converted to `.docx` first (e.g., via LibreOffice headless).
+  - Advanced Word-specific visual objects (WordArt, SmartArt, complex floating text-wrap shapes) may render differently across lightweight engines; pass `--engine libreoffice` when LibreOffice is installed for full-suite fallback.
+  - PDF glyph metrics depend on installed system CJK fonts (macOS/Windows ship standard CJK fonts; minimal Linux servers may need Noto/Source Han fonts).
+
+> [!IMPORTANT]
+> **Local-First & Security**: All document processing runs locally with zero outbound telemetry, XXE-hardened XML parsing (`resolve_entities=False, no_network=True`), and `shell=False` subprocess execution. See [`SECURITY.md`](./SECURITY.md) for full details and vulnerability reporting.
 
 ---
+
+## Contributing
+
+Contributions are welcome — especially anonymized edge-case `.docx` templates and WPS compatibility findings. Please read [`CONTRIBUTING.md`](./CONTRIBUTING.md) before opening a pull request.
+
+## Acknowledgements
+
+`docx-lab-plugin` builds directly on outstanding open-source foundations:
+- [`python-docx`](https://github.com/python-openxml/python-docx) & [`lxml`](https://lxml.de/) — OOXML package and XML manipulation
+- [`dxpdf`](https://github.com/nerdy-pro/dxpdf) — lightweight MIT-licensed Rust + Skia DOCX-to-PDF engine
+- [`PyMuPDF`](https://github.com/pymupdf/PyMuPDF) — fast PDF page rendering for visual verification
+- [`Model Context Protocol Python SDK`](https://github.com/modelcontextprotocol/python-sdk) — standard AI agent tool transport
+- [`LibreOffice`](https://www.libreoffice.org/) — optional full-suite headless PDF fallback
+- [`uv`](https://github.com/astral-sh/uv) — fast, reproducible cross-platform Python packaging
 
 ## License
 
-Released under the [MIT License](./LICENSE). Copyright (c) 2026 [eljcf](https://github.com/eljcf).
+Released under the [MIT License](./LICENSE). See [`CHANGELOG.md`](./CHANGELOG.md) for release history.

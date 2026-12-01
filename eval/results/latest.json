@@ -1,0 +1,91 @@
+{
+  "schema_version": "1.0",
+  "timestamp_utc": "2026-12-01T05:47:33Z",
+  "environment": {
+    "os": "Darwin",
+    "arch": "arm64",
+    "python": "3.12.14",
+    "docx_lab_plugin": "0.1.0",
+    "dxpdf": "0.8.1"
+  },
+  "summary": {
+    "cases_passed": 4,
+    "cases_total": 4,
+    "all_passed": true
+  },
+  "cases": [
+    {
+      "id": "institutional_lab_report",
+      "description": "Bundled university lab report (multi-slot cover, red hints, exact-height trap, 2 screenshots)",
+      "passed": true,
+      "diagnostics_detected": 4,
+      "audit_before": "7/12",
+      "audit_after": "12/12",
+      "header_footer_parts_preserved": true,
+      "cover_fields_filled": 6,
+      "images_inserted": 2,
+      "pdf": {
+        "engine": "dxpdf",
+        "valid_pdf": true,
+        "pages": 4,
+        "size_bytes": 406582,
+        "median_ms": 191.4,
+        "runs_ms": [
+          290.1,
+          191.4,
+          180.2
+        ]
+      },
+      "issues": []
+    },
+    {
+      "id": "complex_merged_stress",
+      "description": "Merged cells (gridSpan+vMerge), native OMML formula, side-by-side images, repeating tblHeader",
+      "passed": true,
+      "audit_before": "7/12",
+      "audit_after": "12/12",
+      "pdf": {
+        "engine": "dxpdf",
+        "valid_pdf": true,
+        "pages": 3,
+        "size_bytes": 182233,
+        "median_ms": 130.1,
+        "runs_ms": [
+          137.0,
+          130.1,
+          128.2
+        ]
+      },
+      "issues": []
+    },
+    {
+      "id": "edge_no_ref_jpeg_portrait",
+      "description": "No reference body fallback, colon-only label, tall portrait JPEG height cap, untouched exact-height row",
+      "passed": true,
+      "audit_after": "12/12",
+      "pdf": {
+        "engine": "dxpdf",
+        "valid_pdf": true,
+        "pages": 2,
+        "size_bytes": 44797,
+        "median_ms": 97.9,
+        "runs_ms": [
+          100.4,
+          97.0,
+          97.9
+        ]
+      },
+      "issues": []
+    },
+    {
+      "id": "negative_robustness",
+      "description": "Corrupted ZIP rejection, raw template strict-audit failure, and missing-image error handling",
+      "passed": true,
+      "checks": {
+        "corrupted_zip_rejected": true,
+        "raw_template_flagged_by_audit": true,
+        "missing_image_raises_file_not_found": true
+      }
+    }
+  ]
+}

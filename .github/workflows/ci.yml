@@ -31,14 +31,16 @@ jobs:
       - name: Sync dependencies (dev + preview)
         run: uv sync --extra dev
 
-      - name: Validate plugin manifest, MCP config, and SVG logo
+      - name: Validate plugin bundle & documentation links
         shell: bash
         run: |
           uv run --no-sync python - <<'PY'
           import json
+          import re
           from pathlib import Path
           import xml.etree.ElementTree as ET
 
+          # 1. Validate plugin.json, mcp_config.json, and logo.svg
           allowed = {
               "name", "displayName", "version", "description",
               "logo", "author", "homepage", "repository",
@@ -54,10 +56,44 @@ jobs:
 
           mcp_cfg = json.loads(Path("mcp_config.json").read_text(encoding="utf-8"))
           assert "docx-lab-plugin" in mcp_cfg.get("mcpServers", {})
-
           ET.fromstring(logo_path.read_text(encoding="utf-8"))
-          print("Plugin bundle validation passed.")
+
+          # 2. Verify all relative Markdown/HTML links across root docs resolve to existing files
+          md_files = [
+              Path("README.md"),
+              Path("README_zh-CN.md"),
+              Path("BENCHMARKS.md"),
+              Path("CONTRIBUTING.md"),
+              Path("SECURITY.md"),
+              Path("CHANGELOG.md"),
+          ]
+          link_re = re.compile(r'(?:!?\[[^\]]*\]\(([^)]+)\)|(?:href|src)="([^"]+)")')
+          missing = []
+          for mf in md_files:
+              assert mf.is_file(), f"Missing doc file: {mf}"
+              text = mf.read_text(encoding="utf-8")
+              for m in link_re.finditer(text):
+                  target = (m.group(1) or m.group(2) or "").strip()
+                  if not target or target.startswith(("http://", "https://", "#", "mailto:")):
+                      continue
+                  rel = target.split("#", 1)[0]
+                  if rel and not (mf.parent / rel).exists():
+                      missing.append(f"{mf}: {target}")
+          assert not missing, f"Broken relative doc links: {missing}"
+          print("Plugin bundle and documentation links validated.")
           PY
 
       - name: Run pytest test suite
         run: uv run --extra dev pytest -v
+
+      - name: Run reproducible evaluation suite
+        run: uv run --extra dev python eval/run_eval.py --check
+
+      - name: Smoke-test bundled Quickstart example via CLI
+        shell: bash
+        run: |
+          uv run --no-sync docx-lab inspect examples/lab_report/template.docx > /dev/null
+          uv run --no-sync docx-lab fill examples/lab_report/template.docx examples/lab_report/payload.json \
+            -o examples_ci_out.docx --audit --pdf examples_ci_out.pdf
+          uv run --no-sync docx-lab audit examples_ci_out.docx --strict > /dev/null
+          rm -f examples_ci_out.docx examples_ci_out.pdf
