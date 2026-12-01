@@ -60,12 +60,9 @@ Institutional lab reports, QA test reports, and structured Word forms usually ar
 
 ## How It Works
 
-```mermaid
-flowchart LR
-    A["Source Template (.docx)"] --> B["1. Inspect Slots\nInspector"]
-    B --> C["2. In-Place Fill & WPS Clean\nPatcher & Sanitizer"]
-    C --> D["3. 12-Point Audit & PDF\nAuditor & dxpdf"]
-```
+<p align="center">
+  <img src="./docs/assets/architecture_en.svg" alt="docx-lab-plugin pipeline: Source Template -> Inspect Slots -> Fill & WPS Sanitize -> Audit & Export PDF" width="100%" />
+</p>
 
 1. **Template Inspection (`inspect_docx`)**: Discovers fragmented/multi-slot cover fields, red prompt cells, usable inner cell widths, and WPS layout risks.
 2. **Style-DNA Cloning & Patching (`fill_docx_inplace`)**: Preserves independent cover underlines, clears red prompt hints, clones native body typography, renders WPS-native shaded code blocks, and fits inline PNG/JPEG figures proportionally to cell width (`tcW - leftMar - rightMar`) with glued captions.

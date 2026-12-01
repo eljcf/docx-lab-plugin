@@ -60,12 +60,9 @@ uv run --extra preview docx-lab fill \
 
 ## 工作原理
 
-```mermaid
-flowchart LR
-    A["原始模板 (.docx)"] --> B["1. 槽位扫描\nInspector"]
-    B --> C["2. 原位填充 + WPS 清洗\nPatcher & Sanitizer"]
-    C --> D["3. 12 项审计 + 免 Word 出图\nAuditor & dxpdf"]
-```
+<p align="center">
+  <img src="./docs/assets/architecture_zh.svg" alt="docx-lab-plugin 工作原理：原始模板 -> 槽位扫描 -> 原位填充与 WPS 清洗 -> 12 项审计与免 Word PDF 出图" width="100%" />
+</p>
 
 1. **模板自省（`inspect_docx`）**：自动识别封面碎片化/多槽位字段、表格红字提示区、单元格净宽与 WPS 排版隐患。
 2. **样式克隆与原位回填（`fill_docx_inplace`）**：保留封面独立下划线，清除红字提示并克隆模板正文样式写入段落、WPS 原生底纹代码块，以及按单元格净宽（`tcW - leftMar - rightMar`）等比缩放的内嵌 PNG/JPEG 截图与绑定图注。

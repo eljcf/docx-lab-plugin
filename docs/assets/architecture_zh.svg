@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="220" viewBox="0 0 960 220" fill="none" role="img" aria-label="docx-lab-plugin 工作原理流程图">
+  <defs>
+    <filter id="cardShadow" x="-6%" y="-6%" width="112%" height="122%">
+      <feDropShadow dx="0" dy="3" stdDeviation="5" flood-color="#0F172A" flood-opacity="0.06"/>
+    </filter>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="960" y2="220" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F8FAFC"/>
+      <stop offset="100%" stop-color="#F1F5F9"/>
+    </linearGradient>
+    <linearGradient id="stepBlue" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#3B82F6"/>
+      <stop offset="100%" stop-color="#2563EB"/>
+    </linearGradient>
+    <linearGradient id="stepGreen" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#10B981"/>
+      <stop offset="100%" stop-color="#059669"/>
+    </linearGradient>
+    <style>
+      .f { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif; }
+      .tag { font-size: 11px; font-weight: 600; }
+      .title { font-size: 15px; font-weight: 700; fill: #0F172A; }
+      .sub { font-size: 11.5px; font-weight: 500; fill: #475569; }
+      .code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; fill: #1E40AF; }
+      .code-g { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; fill: #047857; }
+    </style>
+  </defs>
+
+  <!-- Outer soft canvas (clean on both GitHub Light & Dark themes) -->
+  <rect x="1" y="1" width="958" height="218" rx="14" fill="url(#bgGrad)" stroke="#E2E8F0" stroke-width="1.5"/>
+
+  <!-- Card 1: Source Template -->
+  <g filter="url(#cardShadow)">
+    <rect x="24" y="28" width="194" height="164" rx="12" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.2"/>
+  </g>
+  <rect x="40" y="44" width="60" height="22" rx="11" fill="#F1F5F9"/>
+  <text x="70" y="59" text-anchor="middle" class="f tag" fill="#475569">INPUT</text>
+  <text x="40" y="90" class="f title">原始实验模板</text>
+  <text x="40" y="113" class="f sub">无预置标签 .docx</text>
+  <text x="40" y="133" class="f sub">保留页眉 / 边框 / 签字栏</text>
+  <rect x="40" y="152" width="120" height="22" rx="6" fill="#EFF6FF"/>
+  <text x="50" y="167" class="code">template.docx</text>
+
+  <!-- Arrow 1 -->
+  <path d="M226 110 H252" stroke="#94A3B8" stroke-width="2" stroke-linecap="round"/>
+  <path d="M246 104 L254 110 L246 116" stroke="#94A3B8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Card 2: Step 1 Inspector -->
+  <g filter="url(#cardShadow)">
+    <rect x="262" y="28" width="198" height="164" rx="12" fill="#FFFFFF" stroke="#DBEAFE" stroke-width="1.2"/>
+  </g>
+  <rect x="278" y="44" width="68" height="22" rx="11" fill="url(#stepBlue)"/>
+  <text x="312" y="59" text-anchor="middle" class="f tag" fill="#FFFFFF">STEP 01</text>
+  <text x="278" y="90" class="f title">槽位扫描与体检</text>
+  <text x="278" y="113" class="f sub">识别多槽封面与红字格</text>
+  <text x="278" y="133" class="f sub">测算单元格净宽与风险</text>
+  <rect x="278" y="152" width="114" height="22" rx="6" fill="#EFF6FF"/>
+  <text x="288" y="167" class="code">inspect_docx()</text>
+
+  <!-- Arrow 2 -->
+  <path d="M468 110 H494" stroke="#94A3B8" stroke-width="2" stroke-linecap="round"/>
+  <path d="M488 104 L496 110 L488 116" stroke="#94A3B8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Card 3: Step 2 Patcher + Sanitizer -->
+  <g filter="url(#cardShadow)">
+    <rect x="504" y="28" width="204" height="164" rx="12" fill="#FFFFFF" stroke="#DBEAFE" stroke-width="1.2"/>
+  </g>
+  <rect x="520" y="44" width="68" height="22" rx="11" fill="url(#stepBlue)"/>
+  <text x="554" y="59" text-anchor="middle" class="f tag" fill="#FFFFFF">STEP 02</text>
+  <text x="520" y="90" class="f title">原位填充 + WPS 清洗</text>
+  <text x="520" y="113" class="f sub">克隆样式 DNA · 净宽插图</text>
+  <text x="520" y="133" class="f sub">7 项 WPS 底层 XML 修复</text>
+  <rect x="520" y="152" width="152" height="22" rx="6" fill="#EFF6FF"/>
+  <text x="530" y="167" class="code">fill_docx_inplace()</text>
+
+  <!-- Arrow 3 -->
+  <path d="M716 110 H742" stroke="#10B981" stroke-width="2" stroke-linecap="round"/>
+  <path d="M736 104 L744 110 L736 116" stroke="#10B981" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Card 4: Step 3 Auditor + PDF -->
+  <g filter="url(#cardShadow)">
+    <rect x="752" y="28" width="184" height="164" rx="12" fill="#FFFFFF" stroke="#A7F3D0" stroke-width="1.5"/>
+  </g>
+  <rect x="768" y="44" width="76" height="22" rx="11" fill="url(#stepGreen)"/>
+  <text x="806" y="59" text-anchor="middle" class="f tag" fill="#FFFFFF">STEP 03</text>
+  <text x="768" y="90" class="f title">审计与免 Word 出图</text>
+  <text x="768" y="113" class="f sub">12 项 OOXML 硬核审计</text>
+  <text x="768" y="133" class="f sub">Rust dxpdf 导出 PDF/PNG</text>
+  <rect x="768" y="152" width="144" height="22" rx="6" fill="#ECFDF5"/>
+  <text x="778" y="167" class="code-g">12/12 PASS · PDF</text>
+</svg>
