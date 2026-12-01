@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" fill="none" role="img" aria-label="Lab Report DOCX &amp; PDF Logo">
+  <defs>
+    <linearGradient id="docGrad" x1="20" y1="14" x2="96" y2="112" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#3B82F6"/>
+      <stop offset="100%" stop-color="#1D4ED8"/>
+    </linearGradient>
+    <linearGradient id="badgeGrad" x1="74" y1="74" x2="114" y2="114" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#10B981"/>
+      <stop offset="100%" stop-color="#059669"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Main document body (kept inside ~10% safe margin: x=18..94, y=14..112) -->
+  <path
+    d="M28 14 H70 L94 38 V102 C94 107.523 89.523 112 84 112 H28 C22.477 112 18 107.523 18 102 V24 C18 18.477 22.477 14 28 14 Z"
+    fill="url(#docGrad)"
+    stroke="#93C5FD"
+    stroke-opacity="0.45"
+    stroke-width="2"
+  />
+
+  <!-- Folded top-right corner -->
+  <path
+    d="M70 14 V30 C70 34.418 73.582 38 78 38 H94 Z"
+    fill="#BFDBFE"
+  />
+
+  <!-- Cover underline header lines -->
+  <rect x="30" y="30" width="28" height="5" rx="2.5" fill="#FFFFFF"/>
+  <rect x="30" y="42" width="46" height="3.5" rx="1.75" fill="#DBEAFE" fill-opacity="0.9"/>
+
+  <!-- In-place structured lab report table grid -->
+  <rect
+    x="30"
+    y="53"
+    width="52"
+    height="44"
+    rx="4"
+    fill="#FFFFFF"
+    fill-opacity="0.14"
+    stroke="#FFFFFF"
+    stroke-width="2.5"
+  />
+  <line x1="30" y1="67" x2="82" y2="67" stroke="#FFFFFF" stroke-width="2.2"/>
+  <line x1="30" y1="82" x2="82" y2="82" stroke="#FFFFFF" stroke-width="2.2"/>
+  <line x1="50" y1="53" x2="50" y2="97" stroke="#FFFFFF" stroke-width="2.2"/>
+
+  <!-- Subtle filled content bars inside table cells -->
+  <rect x="55" y="58.5" width="20" height="3" rx="1.5" fill="#DBEAFE"/>
+  <rect x="55" y="73" width="16" height="3" rx="1.5" fill="#DBEAFE"/>
+
+  <!-- Verified WPS / PDF badge (outer contrast ring + emerald fill + crisp checkmark) -->
+  <circle cx="94" cy="94" r="22" fill="#0F172A" fill-opacity="0.18"/>
+  <circle cx="94" cy="94" r="20" fill="url(#badgeGrad)" stroke="#FFFFFF" stroke-width="3"/>
+  <path
+    d="M84.5 94.5 L91 101 L104 87.5"
+    stroke="#FFFFFF"
+    stroke-width="4.5"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+</svg>

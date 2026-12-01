@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "docx-lab-plugin": {
+      "command": "uv",
+      "args": [
+        "run",
+        "--directory",
+        "${PLUGIN_DIR}",
+        "docx-lab-mcp"
+      ]
+    }
+  }
+}
