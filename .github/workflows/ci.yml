@@ -61,7 +61,7 @@ jobs:
           # 2. Verify all relative Markdown/HTML links across root docs resolve to existing files
           md_files = [
               Path("README.md"),
-              Path("README_zh-CN.md"),
+              Path("README_EN.md"),
               Path("BENCHMARKS.md"),
               Path("CONTRIBUTING.md"),
               Path("SECURITY.md"),

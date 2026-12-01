@@ -45,5 +45,5 @@ uv run --extra dev python eval/run_eval.py --check
 1. Fork the repository and create a descriptive branch (`fix/...` or `feat/...`).
 2. Add or update unit/integration tests covering your changes.
 3. Run `uv run --extra dev pytest -v` and `uv run --extra dev python eval/run_eval.py --check`.
-4. Update `README.md` / `README_zh-CN.md` (if CLI, SDK, or MCP interfaces changed).
+4. Update `README.md` / `README_EN.md` (if CLI, SDK, or MCP interfaces changed).
 5. Open a PR with a clear description of the problem, reproduction case, and verification output.
