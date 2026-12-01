@@ -1,62 +1,32 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" fill="none" role="img" aria-label="Lab Report DOCX &amp; PDF Logo">
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" fill="none" role="img" aria-label="docx-lab-plugin logo">
   <defs>
-    <linearGradient id="docGrad" x1="20" y1="14" x2="96" y2="112" gradientUnits="userSpaceOnUse">
+    <linearGradient id="ribbonSpine" x1="46" y1="36" x2="92" y2="220" gradientUnits="userSpaceOnUse">
       <stop offset="0%" stop-color="#3B82F6"/>
       <stop offset="100%" stop-color="#1D4ED8"/>
     </linearGradient>
-    <linearGradient id="badgeGrad" x1="74" y1="74" x2="114" y2="114" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#10B981"/>
-      <stop offset="100%" stop-color="#059669"/>
+    <linearGradient id="ribbonTop" x1="76" y1="36" x2="210" y2="148" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#60A5FA"/>
+      <stop offset="55%" stop-color="#2563EB"/>
+      <stop offset="100%" stop-color="#1E40AF"/>
     </linearGradient>
+    <linearGradient id="ribbonBottom" x1="68" y1="216" x2="214" y2="112" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0D9488"/>
+      <stop offset="55%" stop-color="#10B981"/>
+      <stop offset="100%" stop-color="#34D399"/>
+    </linearGradient>
+    <linearGradient id="ribbonSheen" x1="46" y1="36" x2="90" y2="108" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.26"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="ribbonShadow" x="34" y="96" width="194" height="138" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="-4" stdDeviation="6" flood-color="#0F172A" flood-opacity="0.18"/>
+    </filter>
   </defs>
 
-  <!-- Main document body (kept inside ~10% safe margin: x=18..94, y=14..112) -->
-  <path
-    d="M28 14 H70 L94 38 V102 C94 107.523 89.523 112 84 112 H28 C22.477 112 18 107.523 18 102 V24 C18 18.477 22.477 14 28 14 Z"
-    fill="url(#docGrad)"
-    stroke="#93C5FD"
-    stroke-opacity="0.45"
-    stroke-width="2"
-  />
-
-  <!-- Folded top-right corner -->
-  <path
-    d="M70 14 V30 C70 34.418 73.582 38 78 38 H94 Z"
-    fill="#BFDBFE"
-  />
-
-  <!-- Cover underline header lines -->
-  <rect x="30" y="30" width="28" height="5" rx="2.5" fill="#FFFFFF"/>
-  <rect x="30" y="42" width="46" height="3.5" rx="1.75" fill="#DBEAFE" fill-opacity="0.9"/>
-
-  <!-- In-place structured lab report table grid -->
-  <rect
-    x="30"
-    y="53"
-    width="52"
-    height="44"
-    rx="4"
-    fill="#FFFFFF"
-    fill-opacity="0.14"
-    stroke="#FFFFFF"
-    stroke-width="2.5"
-  />
-  <line x1="30" y1="67" x2="82" y2="67" stroke="#FFFFFF" stroke-width="2.2"/>
-  <line x1="30" y1="82" x2="82" y2="82" stroke="#FFFFFF" stroke-width="2.2"/>
-  <line x1="50" y1="53" x2="50" y2="97" stroke="#FFFFFF" stroke-width="2.2"/>
-
-  <!-- Subtle filled content bars inside table cells -->
-  <rect x="55" y="58.5" width="20" height="3" rx="1.5" fill="#DBEAFE"/>
-  <rect x="55" y="73" width="16" height="3" rx="1.5" fill="#DBEAFE"/>
-
-  <!-- Verified WPS / PDF badge (outer contrast ring + emerald fill + crisp checkmark) -->
-  <circle cx="94" cy="94" r="22" fill="#0F172A" fill-opacity="0.18"/>
-  <circle cx="94" cy="94" r="20" fill="url(#badgeGrad)" stroke="#FFFFFF" stroke-width="3"/>
-  <path
-    d="M84.5 94.5 L91 101 L104 87.5"
-    stroke="#FFFFFF"
-    stroke-width="4.5"
-    stroke-linecap="round"
-    stroke-linejoin="round"
-  />
+  <path d="M68 36 H124 C174.81 36 212 73.19 212 124 C212 136.15 202.15 146 190 146 C177.85 146 168 136.15 168 124 C168 97.49 148.51 80 124 80 H90 V198 C90 210.15 80.15 220 68 220 C55.85 220 46 210.15 46 198 V58 C46 45.85 55.85 36 68 36 Z" fill="url(#ribbonTop)"/>
+  <rect x="46" y="36" width="44" height="184" rx="22" fill="url(#ribbonSpine)"/>
+  <rect x="46" y="36" width="44" height="184" rx="22" fill="url(#ribbonSheen)"/>
+  <g filter="url(#ribbonShadow)">
+    <path d="M190 106 C202.15 106 212 115.85 212 128 C212 178.81 174.81 220 124 220 H68 C55.85 220 46 210.15 46 198 C46 185.85 55.85 176 68 176 H124 C148.51 176 168 156.51 168 128 C168 115.85 177.85 106 190 106 Z" fill="url(#ribbonBottom)"/>
+  </g>
 </svg>
