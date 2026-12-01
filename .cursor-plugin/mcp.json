@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "docx-lab-plugin": {
+      "type": "stdio",
+      "command": "uv",
+      "args": [
+        "run",
+        "--directory",
+        "${CURSOR_PLUGIN_ROOT}",
+        "docx-lab-mcp"
+      ],
+      "cwd": "${CURSOR_PLUGIN_ROOT}"
+    }
+  }
+}

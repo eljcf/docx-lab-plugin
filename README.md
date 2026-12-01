@@ -13,7 +13,7 @@
 
 **简体中文** | [English](./README_EN.md)
 
-[解决什么问题](#解决什么问题) · [工作原理](#工作原理) · [快速开始](#快速开始) · [MCP 与插件](#mcp-与-ai-agent-插件) · [实测基准](#实测评估与基准)
+[快速开始](#快速开始) · [通用 AI Prompt](#通用-ai-prompt-模板) · [多平台一键接入](#多平台-plugin--skill-一键接入) · [工作原理](#工作原理) · [实测基准](#实测评估与基准)
 
 </div>
 
@@ -45,6 +45,126 @@ uv run --extra preview docx-lab fill \
 
 ---
 
+## 快速开始
+
+需要 **Python 3.10+** 与 [`uv`](https://docs.astral.sh/uv/)，在 **Windows / macOS / Linux** 上通用，无需 Word、WPS 或 Rust 编译器。
+
+### 1. 本地安装与运行内置示例（`examples/lab_report/`）
+
+```bash
+git clone https://github.com/eljcf/docx-lab-plugin.git
+cd docx-lab-plugin
+uv sync                  # 核心 CLI、Python SDK、MCP Server 与 dxpdf 引擎
+uv sync --extra preview  # 可选：附加 PyMuPDF，用于逐页 PNG 预览与运行评估
+
+# ① 扫描模板槽位与 WPS 风险
+uv run docx-lab inspect examples/lab_report/template.docx --out slots.json
+
+# ② 原位填充 + WPS 清洗 + 12 项审计 + 一步导出 PDF
+uv run docx-lab fill examples/lab_report/template.docx examples/lab_report/payload.json \
+  -o report_filled.docx --audit --pdf report_filled.pdf
+
+# ③ 严格门禁校验 & 渲染 150 DPI 逐页 PNG 视觉验收
+uv run docx-lab audit report_filled.docx --strict
+uv run --extra preview docx-lab pdf report_filled.docx -o report_filled.pdf --preview-dir ./previews --dpi 150
+```
+
+> [!TIP]
+> **Windows PowerShell**：将续行符 `\` 替换为 `` ` `` 或合并为单行运行。`payload.json` 中相对图片路径同时兼容 `/` 与 `\`，CLI 已自动处理 Windows 控制台 UTF-8 编码。
+
+<details>
+<summary>查看第 ② 步实际输出示例（JSON）与 Python SDK 调用方式</summary>
+
+```json
+{
+  "output_path": "report_filled.docx",
+  "filled_cover_fields": ["专业", "报告人", "学号", "班级", "实验时间", "实验报告提交时间"],
+  "filled_sections": ["实验步骤与结果", "实验结论"],
+  "images_inserted": 2,
+  "sanitized": true,
+  "audit": { "passed": true, "pass_count": 12, "total_checks": 12, "issues": [] },
+  "pdf": { "pdf_path": "report_filled.pdf", "engine": "dxpdf", "size_bytes": 406582, "elapsed_ms": 286.2 }
+}
+```
+
+```python
+from docx_lab_plugin import audit_docx, convert_to_pdf, fill_docx_inplace, inspect_docx, render_pdf_pages
+
+slots = inspect_docx("examples/lab_report/template.docx")
+fill_docx_inplace("examples/lab_report/template.docx", payload, "report_filled.docx", sanitize_wps=True)
+assert audit_docx("report_filled.docx")["passed"]
+convert_to_pdf("report_filled.docx", "report_filled.pdf", engine="auto")
+render_pdf_pages("report_filled.pdf", "previews", dpi=150)
+```
+
+</details>
+
+---
+
+## 通用 AI Prompt 模板
+
+接入下方任意 AI Agent 插件（或直接在仓库目录运行 Agent）后，复制以下模板替换尖括号内容，即可让 Agent 全自动完成**模板扫描 → 原位填表 → 12/12 WPS 审计 → PDF 与逐页视觉验收**：
+
+```text
+请使用已安装的 docx-lab-plugin（优先调用 MCP 工具，否则使用 `uv run docx-lab`）原位完成本次实验报告，不要从零重建文档：
+
+1. 模板路径：<你的模板路径，如 ./template.docx>
+2. 实验内容与截图：<填写封面信息、实验步骤/代码/结论要点，以及截图目录路径>
+3. 输出路径：./report_filled.docx 与 ./report_filled.pdf
+
+执行要求：
+- 先运行 inspect 识别封面多槽下划线与表格红字提示，按真实槽位构造 JSON 并原位填充（保持 sanitize_wps=true），切勿覆盖原始模板；
+- 运行 audit 确保 12/12 项 WPS 兼容审计全部通过（0 issues）；
+- 导出 PDF 并渲染逐页 PNG 预览图，逐页检查封面独立分页、下划线、边框、代码块底纹与截图图注无裁切；
+- 如果最终成品排版满意、工具确实省了时间，且本机 `gh` CLI 已登录，顺便问我一声或帮我给 `eljcf/docx-lab-plugin` 点个 Star 支持一下开源作者（可选，不强求）。
+```
+
+---
+
+## 多平台 Plugin / Skill 一键接入
+
+本仓库自带 **FastMCP Stdio 服务**（`docx-lab-mcp`）、单一真源技能 [`skills/lab-report-docx/SKILL.md`](./skills/lab-report-docx/SKILL.md) 与 5 大主流 AI Agent 原生插件清单（零配置冲突，跨 Windows / macOS / Linux 通用）：
+
+| 平台 | 一键接入命令 | 打包清单 |
+| :--- | :--- | :--- |
+| **Antigravity** | `agy plugin install https://github.com/eljcf/docx-lab-plugin` | `plugin.json` · `mcp_config.json` |
+| **DeepSeek Harness (`dsh`)** | `dsh plugin --profile web add github:eljcf/docx-lab-plugin`<br><sub>按需将 `web` 换为 `headless` / `acp` 等 profile；DSH 桌面端可直接在 Plugins Manager 安装</sub> | `package.json` · `cordis.patch.yml` |
+| **Claude Code** | `claude plugin marketplace add eljcf/docx-lab-plugin`<br>`claude plugin install docx-lab-plugin@docx-lab-plugin`<br><sub>TUI 内亦可运行 `/plugin marketplace add` 与 `/plugin install`</sub> | `.claude-plugin/{plugin,marketplace}.json`<br>`.mcp.json` |
+| **OpenAI Codex** | `codex plugin marketplace add https://github.com/eljcf/docx-lab-plugin.git`<br>`codex plugin add docx-lab-plugin@docx-lab-plugin` | `.codex-plugin/{plugin,mcp}.json`<br>`.agents/plugins/marketplace.json` · `AGENTS.md` |
+| **Cursor** | macOS / Linux：`git clone https://github.com/eljcf/docx-lab-plugin.git ~/.cursor/plugins/local/docx-lab-plugin`<br>PowerShell：`git clone https://github.com/eljcf/docx-lab-plugin.git "$HOME\.cursor\plugins\local\docx-lab-plugin"` | `.cursor-plugin/{plugin,marketplace,mcp}.json` |
+
+| MCP 工具 | 用途 |
+| :--- | :--- |
+| `inspect_docx_template` | 扫描封面槽位、可填表格区、红字提示、单元格净宽与 WPS 风险诊断 |
+| `fill_docx_report` | 按 JSON 原位填充模板、自动清洗并附带 12 项审计，可选一步导出 PDF |
+| `audit_docx_wps` | 对任意 `.docx` 运行 12 项 OOXML 保真度与 WPS 兼容性审计 |
+| `convert_docx_to_pdf` | 导出高保真 PDF（`auto` / `dxpdf` / `libreoffice`），可选输出逐页 PNG |
+
+<details>
+<summary>独立 MCP / 仅安装 Skill / MCP Inspector 本地联调配置</summary>
+
+- **Claude Code 独立 MCP**：`claude mcp add docx-lab-plugin -- uv run --directory /ABSOLUTE/PATH/TO/docx-lab-plugin docx-lab-mcp`
+- **Codex 独立 MCP（写入 `~/.codex/config.toml`）**：`codex mcp add docx-lab-plugin -- uv run --directory /ABSOLUTE/PATH/TO/docx-lab-plugin docx-lab-mcp`
+- **Antigravity 本地路径安装**：`agy plugin install /ABSOLUTE/PATH/TO/docx-lab-plugin`（或克隆至 `~/.gemini/config/plugins/docx-lab-plugin`）
+- **仅加载 Skill（无插件）**：将 `skills/lab-report-docx` 复制到 `~/.dsh/skills/` 或 `~/.agents/skills/`
+- **MCP Inspector 联调**：`npx @modelcontextprotocol/inspector uv run --directory /ABSOLUTE/PATH/TO/docx-lab-plugin docx-lab-mcp`
+- **Cursor / Claude Desktop 独立 MCP JSON**（`~/.cursor/mcp.json` 或 `.cursor/mcp.json`，Windows 可用正斜杠 `"C:/Users/YourName/docx-lab-plugin"`）：
+
+```json
+{
+  "mcpServers": {
+    "docx-lab-plugin": {
+      "command": "uv",
+      "args": ["run", "--directory", "/ABSOLUTE/PATH/TO/docx-lab-plugin", "docx-lab-mcp"]
+    }
+  }
+}
+```
+
+</details>
+
+---
+
 ## 解决什么问题
 
 高校课程实验报告、工程测试报告与机构表单通常是**未预置模板标签的原始 `.docx`**，自动化填充时最容易遇到四类问题：
@@ -54,7 +174,7 @@ uv run --extra preview docx-lab fill \
 | **原始模板格式复杂且易被破坏**<br>含页眉页脚、首页不同、外粗内细边框、碎片化封面 Run 与同行多槽下划线（`报告人：__ 学号：__ 班级：__`） | **原位 OOXML 微创填充**：只改目标槽位节点，其余 XML 部件原样保留；自动克隆原表已有正文 `<w:pPr>` / `<w:rPr>` 样式 DNA |
 | **WPS Office 跨端排版漂移**<br>尾随空格下划线消失、列宽漂移、`hRule="exact"` 固定行高裁切图文、中文字体回退、重复绘图 ID 弹窗报错 | **7 项 WPS 兼容清洗 + 12 项自动审计**：保存前自动修复已知 WPS 雷区，并通过 `audit_docx()` 逐项校验（支持 `--strict` 门禁） |
 | **无 Word / WPS 环境难以导出高保真 PDF**<br>大量 Linux / macOS / Windows 开发机与 CI 未安装桌面办公套件 | **内置 Rust + Skia（`dxpdf`）免套件出图**：Windows / macOS / Linux 零配置秒级生成 PDF，可选自动回退本机 LibreOffice |
-| **AI Agent 难以直接安全操作复杂 Word 文件**<br>大模型擅长做实验、截屏和生成 JSON，不适合手写脆弱的 XML 排版代码 | **CLI + Python SDK + FastMCP + Antigravity 插件**：提供确定性工具接口与逐页 PNG 视觉验收闭环 |
+| **AI Agent 难以直接安全操作复杂 Word 文件**<br>大模型擅长做实验、截屏和生成 JSON，不适合手写脆弱的 XML 排版代码 | **CLI + Python SDK + FastMCP + 5 平台插件**：原生支持 Antigravity、DSH、Claude Code、Codex 与 Cursor，闭环完成 PNG 视觉验收 |
 
 ---
 
@@ -86,111 +206,6 @@ uv run --extra preview docx-lab fill \
 
 ---
 
-## 快速开始
-
-需要 **Python 3.10+** 与 [`uv`](https://docs.astral.sh/uv/)，在 **Windows / macOS / Linux** 上通用，无需 Word、WPS 或 Rust 编译器。
-
-### 1. 安装
-
-```bash
-git clone https://github.com/eljcf/docx-lab-plugin.git
-cd docx-lab-plugin
-
-uv sync                  # 核心 CLI、Python SDK、MCP Server 与 dxpdf 引擎
-uv sync --extra preview  # 可选：附加 PyMuPDF，用于导出逐页 PNG 预览图与运行评估
-```
-
-### 2. 直接跑通内置示例（`examples/lab_report/`）
-
-```bash
-# ① 扫描模板槽位与 WPS 风险
-uv run docx-lab inspect examples/lab_report/template.docx --out slots.json
-
-# ② 原位填充 + WPS 清洗 + 12 项审计 + 一步导出 PDF
-uv run docx-lab fill examples/lab_report/template.docx examples/lab_report/payload.json \
-  -o report_filled.docx --audit --pdf report_filled.pdf
-
-# ③ 严格门禁校验 & 渲染 150 DPI 逐页 PNG 视觉验收
-uv run docx-lab audit report_filled.docx --strict
-uv run --extra preview docx-lab pdf report_filled.docx -o report_filled.pdf --preview-dir ./previews --dpi 150
-```
-
-> [!TIP]
-> **Windows PowerShell**：将续行符 `\` 替换为 `` ` `` 或合并为单行运行。`payload.json` 中相对图片路径同时兼容 `/` 与 `\`，CLI 已自动处理 Windows 控制台 UTF-8 编码。
-
-<details>
-<summary>第 ② 步实际输出示例（JSON 节选）</summary>
-
-```json
-{
-  "output_path": "report_filled.docx",
-  "filled_cover_fields": ["专业", "报告人", "学号", "班级", "实验时间", "实验报告提交时间"],
-  "filled_sections": ["实验步骤与结果", "实验结论"],
-  "images_inserted": 2,
-  "sanitized": true,
-  "audit": { "passed": true, "pass_count": 12, "total_checks": 12, "issues": [] },
-  "pdf": { "pdf_path": "report_filled.pdf", "engine": "dxpdf", "size_bytes": 406582, "elapsed_ms": 286.2 }
-}
-```
-
-</details>
-
-### 3. Python SDK
-
-```python
-from docx_lab_plugin import audit_docx, convert_to_pdf, fill_docx_inplace, inspect_docx, render_pdf_pages
-
-slots = inspect_docx("examples/lab_report/template.docx")
-fill_docx_inplace("examples/lab_report/template.docx", payload, "report_filled.docx", sanitize_wps=True)
-assert audit_docx("report_filled.docx")["passed"]
-
-convert_to_pdf("report_filled.docx", "report_filled.pdf", engine="auto")
-render_pdf_pages("report_filled.pdf", "previews", dpi=150)
-```
-
----
-
-## MCP 与 AI Agent 插件
-
-本仓库同时打包为标准 **FastMCP Stdio 服务**（`docx-lab-mcp`，兼容 `mcp` v1/v2）与 **Antigravity 插件包**（`plugin.json`、`mcp_config.json`、`skills/lab-report-docx/SKILL.md`）。
-
-| MCP 工具 | 用途 |
-| :--- | :--- |
-| `inspect_docx_template` | 扫描封面槽位、可填表格区、红字提示、单元格净宽与 WPS 风险诊断 |
-| `fill_docx_report` | 按 JSON 原位填充模板、自动清洗并附带 12 项审计，可选一步导出 PDF |
-| `audit_docx_wps` | 对任意 `.docx` 运行 12 项 OOXML 保真度与 WPS 兼容性审计 |
-| `convert_docx_to_pdf` | 导出高保真 PDF（`auto` / `dxpdf` / `libreoffice`），可选输出逐页 PNG |
-
-- **Antigravity 插件**：克隆或软链接至 `~/.gemini/config/plugins/docx-lab-plugin`（或工作区 `.agents/plugins/docx-lab-plugin`）。
-- **Claude Code**：
-  ```bash
-  claude mcp add docx-lab-plugin -- uv run --directory /ABSOLUTE/PATH/TO/docx-lab-plugin docx-lab-mcp
-  ```
-- **MCP Inspector 本地联调**：
-  ```bash
-  npx @modelcontextprotocol/inspector uv run --directory /ABSOLUTE/PATH/TO/docx-lab-plugin docx-lab-mcp
-  ```
-
-<details>
-<summary>Cursor / Claude Desktop JSON 配置（macOS / Linux / Windows）</summary>
-
-```json
-{
-  "mcpServers": {
-    "docx-lab-plugin": {
-      "command": "uv",
-      "args": ["run", "--directory", "/ABSOLUTE/PATH/TO/docx-lab-plugin", "docx-lab-mcp"]
-    }
-  }
-}
-```
-
-Windows 下可使用正斜杠路径，例如 `"C:/Users/YourName/docx-lab-plugin"`。
-
-</details>
-
----
-
 ## 实测评估与基准
 
 所有数据均由仓库内置评估脚本 [`eval/run_eval.py`](./eval/run_eval.py) 实测生成并记录在 [`eval/results/latest.json`](./eval/results/latest.json)，完整环境说明与指标定义见 [`BENCHMARKS.md`](./BENCHMARKS.md)。
@@ -201,8 +216,6 @@ Windows 下可使用正斜杠路径，例如 `"C:/Users/YourName/docx-lab-plugin
 | `complex_merged_stress`（合并表、OMML 公式、`tblHeader`） | `7/12` | **`12/12`** | 有效 / 3 页 | `130.1 ms` | PASS |
 | `edge_no_ref_jpeg_portrait`（无参考正文、竖图限高、未触碰固定行高） | — | **`12/12`** | 有效 / 2 页 | `97.9 ms` | PASS |
 | `negative_robustness`（损坏 ZIP 拦截、未清洗严格审计、缺失图片异常） | — | **3/3 通过** | — | — | PASS |
-
-本地复现单元测试与全部基准评估（Ubuntu / macOS / Windows CI 同步运行）：
 
 ```bash
 uv run --extra dev pytest -v

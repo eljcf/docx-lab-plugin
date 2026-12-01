@@ -1,0 +1,19 @@
+- insert:
+    - id: docx-lab-skill
+      name: '@deepseek-ai/dsh-skill-filesystem'
+      config:
+        providerName: docx-lab-plugin
+        includeDefaultRoots: false
+        bundledSkillDir: !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('docx-lab-plugin/package.json')), 'skills')
+    - id: docx-lab-mcp
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: docx-lab-plugin
+        transport: stdio
+        command: uv
+        args:
+          - run
+          - --directory
+          - !!js process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('docx-lab-plugin/package.json'))
+          - docx-lab-mcp
+        cwd: !!js process.cwd()

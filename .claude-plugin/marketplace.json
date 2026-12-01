@@ -1,0 +1,24 @@
+{
+  "name": "docx-lab-plugin",
+  "owner": {
+    "name": "eljcf",
+    "url": "https://github.com/eljcf"
+  },
+  "metadata": {
+    "description": "In-place OOXML lab report template filler with 7-point WPS Office compatibility sanitization, 12-point automated auditing, and Word-free Rust dxpdf PDF rendering."
+  },
+  "plugins": [
+    {
+      "name": "docx-lab-plugin",
+      "description": "In-place OOXML lab report template filler with 7-point WPS Office compatibility sanitization, 12-point automated auditing, and Word-free Rust dxpdf PDF rendering.",
+      "version": "0.1.0",
+      "author": {
+        "name": "eljcf",
+        "url": "https://github.com/eljcf"
+      },
+      "source": "./",
+      "category": "productivity",
+      "homepage": "https://github.com/eljcf/docx-lab-plugin"
+    }
+  ]
+}

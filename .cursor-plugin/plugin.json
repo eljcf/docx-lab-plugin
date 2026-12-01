@@ -1,0 +1,32 @@
+{
+  "name": "docx-lab-plugin",
+  "displayName": "Lab Report DOCX & PDF",
+  "version": "0.1.0",
+  "description": "In-place OOXML lab report template filler with 7-point WPS Office compatibility sanitization, 12-point automated auditing, and Word-free Rust dxpdf PDF rendering.",
+  "author": {
+    "name": "eljcf"
+  },
+  "homepage": "https://github.com/eljcf/docx-lab-plugin",
+  "repository": "https://github.com/eljcf/docx-lab-plugin",
+  "license": "MIT",
+  "logo": "assets/logo.svg",
+  "keywords": [
+    "docx",
+    "ooxml",
+    "wps-office",
+    "pdf",
+    "dxpdf",
+    "lab-report",
+    "mcp"
+  ],
+  "category": "productivity",
+  "tags": [
+    "docx",
+    "pdf",
+    "wps",
+    "mcp",
+    "lab-report"
+  ],
+  "skills": "./skills/",
+  "mcpServers": "./.cursor-plugin/mcp.json"
+}

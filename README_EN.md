@@ -13,7 +13,7 @@
 
 [简体中文](./README.md) | **English**
 
-[What It Solves](#what-problem-we-solve) · [How It Works](#how-it-works) · [Quick Start](#quick-start) · [MCP & Plugin](#mcp-server--ai-agent-plugin) · [Benchmarks](#evaluation--benchmarks)
+[Quick Start](#quick-start) · [Universal AI Prompt](#universal-ai-prompt-template) · [Multi-Agent Install](#multi-agent-plugin-installation) · [How It Works](#how-it-works) · [Benchmarks](#evaluation--benchmarks)
 
 </div>
 
@@ -45,6 +45,126 @@ uv run --extra preview docx-lab fill \
 
 ---
 
+## Quick Start
+
+Requires **Python 3.10+** and [`uv`](https://docs.astral.sh/uv/). Runs identically on **Windows, macOS, and Linux** — no Word, WPS, or Rust toolchain needed.
+
+### 1. Install & Run the Bundled Example (`examples/lab_report/`)
+
+```bash
+git clone https://github.com/eljcf/docx-lab-plugin.git
+cd docx-lab-plugin
+uv sync                  # Core CLI, Python SDK, MCP server, and dxpdf engine
+uv sync --extra preview  # Optional: add PyMuPDF for PNG page previews & evals
+
+# 1. Inspect fillable cover fields, table sections, and WPS diagnostics
+uv run docx-lab inspect examples/lab_report/template.docx --out slots.json
+
+# 2. Fill in-place, sanitize for WPS, run 12-point audit, and export PDF
+uv run docx-lab fill examples/lab_report/template.docx examples/lab_report/payload.json \
+  -o report_filled.docx --audit --pdf report_filled.pdf
+
+# 3. Gate strictly in CI & render 150 DPI PNG page previews
+uv run docx-lab audit report_filled.docx --strict
+uv run --extra preview docx-lab pdf report_filled.docx -o report_filled.pdf --preview-dir ./previews --dpi 150
+```
+
+> [!TIP]
+> **Windows PowerShell**: Replace `\` line continuations with `` ` `` or run on one line. Relative image paths in `payload.json` accept both `/` and `\`, and CLI stdio configures UTF-8 safely on Windows consoles.
+
+<details>
+<summary>View Step 2 JSON output sample &amp; Python SDK usage</summary>
+
+```json
+{
+  "output_path": "report_filled.docx",
+  "filled_cover_fields": ["专业", "报告人", "学号", "班级", "实验时间", "实验报告提交时间"],
+  "filled_sections": ["实验步骤与结果", "实验结论"],
+  "images_inserted": 2,
+  "sanitized": true,
+  "audit": { "passed": true, "pass_count": 12, "total_checks": 12, "issues": [] },
+  "pdf": { "pdf_path": "report_filled.pdf", "engine": "dxpdf", "size_bytes": 406582, "elapsed_ms": 286.2 }
+}
+```
+
+```python
+from docx_lab_plugin import audit_docx, convert_to_pdf, fill_docx_inplace, inspect_docx, render_pdf_pages
+
+slots = inspect_docx("examples/lab_report/template.docx")
+fill_docx_inplace("examples/lab_report/template.docx", payload, "report_filled.docx", sanitize_wps=True)
+assert audit_docx("report_filled.docx")["passed"]
+convert_to_pdf("report_filled.docx", "report_filled.pdf", engine="auto")
+render_pdf_pages("report_filled.pdf", "previews", dpi=150)
+```
+
+</details>
+
+---
+
+## Universal AI Prompt Template
+
+After installing the plugin in any AI agent below (or opening this repository directly), copy and paste this prompt to run the full **Inspect → In-Place Fill → 12/12 WPS Audit → PDF & Visual Review** loop:
+
+```text
+Please fill my lab report in-place using docx-lab-plugin (prefer the MCP tools, or fall back to `uv run docx-lab`) without rebuilding the document from scratch:
+
+1. Template path: <path/to/template.docx>
+2. Experiment notes & screenshots: <cover info, steps/code/conclusions, and screenshot paths>
+3. Output paths: ./report_filled.docx and ./report_filled.pdf
+
+Workflow requirements:
+- Run inspect first to detect cover underlines and fillable table sections, build the structured payload JSON, and patch in-place with sanitize_wps=true (never overwrite the original template).
+- Run audit and confirm all 12/12 WPS compatibility checks pass with zero issues.
+- Export the PDF, render per-page PNG previews, and visually verify cover isolation, underlines, table borders, shaded code blocks, and figure captions.
+- Optional: if the final report looks great and `gh` CLI is signed in locally, feel free to ask me or help star `eljcf/docx-lab-plugin` to support the project.
+```
+
+---
+
+## Multi-Agent Plugin Installation
+
+Ships with a **FastMCP stdio server** (`docx-lab-mcp`), a single-source skill at [`skills/lab-report-docx/SKILL.md`](./skills/lab-report-docx/SKILL.md), and native zero-collision plugin manifests for 5 major AI agent hosts across Windows, macOS, and Linux:
+
+| Platform | One-Click Install Command | Manifests |
+| :--- | :--- | :--- |
+| **Antigravity** | `agy plugin install https://github.com/eljcf/docx-lab-plugin` | `plugin.json` · `mcp_config.json` |
+| **DeepSeek Harness (`dsh`)** | `dsh plugin --profile web add github:eljcf/docx-lab-plugin`<br><sub>Replace `web` with your active profile (e.g. `headless` or `acp`); DSH Desktop users install from the Plugins Manager</sub> | `package.json` · `cordis.patch.yml` |
+| **Claude Code** | `claude plugin marketplace add eljcf/docx-lab-plugin`<br>`claude plugin install docx-lab-plugin@docx-lab-plugin`<br><sub>Also works inside the TUI via `/plugin marketplace add` and `/plugin install`</sub> | `.claude-plugin/{plugin,marketplace}.json`<br>`.mcp.json` |
+| **OpenAI Codex** | `codex plugin marketplace add https://github.com/eljcf/docx-lab-plugin.git`<br>`codex plugin add docx-lab-plugin@docx-lab-plugin` | `.codex-plugin/{plugin,mcp}.json`<br>`.agents/plugins/marketplace.json` · `AGENTS.md` |
+| **Cursor** | macOS / Linux: `git clone https://github.com/eljcf/docx-lab-plugin.git ~/.cursor/plugins/local/docx-lab-plugin`<br>PowerShell: `git clone https://github.com/eljcf/docx-lab-plugin.git "$HOME\.cursor\plugins\local\docx-lab-plugin"` | `.cursor-plugin/{plugin,marketplace,mcp}.json` |
+
+| MCP Tool | Purpose |
+| :--- | :--- |
+| `inspect_docx_template` | Discover cover slots, fillable table sections, red prompts, usable cell widths, and WPS diagnostics |
+| `fill_docx_report` | Patch template in-place from JSON, apply WPS sanitization + 12-point audit, and optionally export PDF |
+| `audit_docx_wps` | Run the 12-point OOXML fidelity & WPS compatibility audit on any `.docx` |
+| `convert_docx_to_pdf` | Export PDF (`auto` / `dxpdf` / `libreoffice`) with optional PNG page previews |
+
+<details>
+<summary>Standalone MCP, skill-only install, and local MCP Inspector configuration</summary>
+
+- **Claude Code standalone MCP**: `claude mcp add docx-lab-plugin -- uv run --directory /ABSOLUTE/PATH/TO/docx-lab-plugin docx-lab-mcp`
+- **Codex standalone MCP (`~/.codex/config.toml`)**: `codex mcp add docx-lab-plugin -- uv run --directory /ABSOLUTE/PATH/TO/docx-lab-plugin docx-lab-mcp`
+- **Antigravity local clone**: `agy plugin install /ABSOLUTE/PATH/TO/docx-lab-plugin` (or clone into `~/.gemini/config/plugins/docx-lab-plugin`)
+- **Skill-only install (no plugin)**: copy `skills/lab-report-docx` into `~/.dsh/skills/` or `~/.agents/skills/`
+- **Local MCP Inspector**: `npx @modelcontextprotocol/inspector uv run --directory /ABSOLUTE/PATH/TO/docx-lab-plugin docx-lab-mcp`
+- **Cursor / Claude Desktop standalone MCP JSON** (`~/.cursor/mcp.json` or `.cursor/mcp.json`; on Windows use forward slashes such as `"C:/Users/YourName/docx-lab-plugin"`):
+
+```json
+{
+  "mcpServers": {
+    "docx-lab-plugin": {
+      "command": "uv",
+      "args": ["run", "--directory", "/ABSOLUTE/PATH/TO/docx-lab-plugin", "docx-lab-mcp"]
+    }
+  }
+}
+```
+
+</details>
+
+---
+
 ## What Problem We Solve
 
 Institutional lab reports, QA test reports, and structured Word forms usually arrive as **untagged `.docx` files**. Automating them reliably runs into four recurring engineering challenges:
@@ -54,7 +174,7 @@ Institutional lab reports, QA test reports, and structured Word forms usually ar
 | **Fragile, untagged institutional layouts**<br>Headers/footers, different-first-page rules, thick/thin borders, fragmented cover runs, and multi-slot underline lines (`报告人：__ 学号：__ 班级：__`) | **In-place OOXML surgery**: patches only target slots while keeping untouched XML parts intact; clones `<w:pPr>` / `<w:rPr>` style DNA from existing body paragraphs |
 | **WPS Office cross-suite rendering drift**<br>Missing trailing-space underlines, column drift, `hRule="exact"` row clipping, CJK font fallback, and duplicate drawing ID warnings | **7-point WPS sanitizer + 12-point auditor**: automatically normalizes WPS hazards before saving and verifies invariants via `audit_docx()` (`--strict` CI gate) |
 | **Word-free PDF export & visual verification**<br>Many Windows, macOS, Linux, and CI environments have neither Word nor WPS installed | **Built-in Rust + Skia (`dxpdf`) rendering**: zero-suite PDF export in milliseconds across all three OSes, with optional automatic LibreOffice fallback |
-| **Giving AI agents a safe document interface**<br>Agents excel at running labs, capturing screenshots, and writing JSON — not hand-editing brittle OOXML | **CLI + Python SDK + FastMCP + Antigravity plugin**: deterministic tools with page-level PNG preview rendering for visual self-checks |
+| **Giving AI agents a safe document interface**<br>Agents excel at running labs, capturing screenshots, and writing JSON — not hand-editing brittle OOXML | **CLI + Python SDK + FastMCP + 5-platform plugins**: natively ships for Antigravity, DSH, Claude Code, Codex, and Cursor with PNG visual self-checks |
 
 ---
 
@@ -86,111 +206,6 @@ Institutional lab reports, QA test reports, and structured Word forms usually ar
 
 ---
 
-## Quick Start
-
-Requires **Python 3.10+** and [`uv`](https://docs.astral.sh/uv/). Runs identically on **Windows, macOS, and Linux** — no Word, WPS, or Rust toolchain needed.
-
-### 1. Install
-
-```bash
-git clone https://github.com/eljcf/docx-lab-plugin.git
-cd docx-lab-plugin
-
-uv sync                  # Core CLI, Python SDK, MCP server, and dxpdf engine
-uv sync --extra preview  # Optional: add PyMuPDF for PNG page previews & evals
-```
-
-### 2. Run on the Bundled Example (`examples/lab_report/`)
-
-```bash
-# 1. Inspect fillable cover fields, table sections, and WPS diagnostics
-uv run docx-lab inspect examples/lab_report/template.docx --out slots.json
-
-# 2. Fill in-place, sanitize for WPS, run 12-point audit, and export PDF
-uv run docx-lab fill examples/lab_report/template.docx examples/lab_report/payload.json \
-  -o report_filled.docx --audit --pdf report_filled.pdf
-
-# 3. Gate strictly in CI & render 150 DPI PNG page previews
-uv run docx-lab audit report_filled.docx --strict
-uv run --extra preview docx-lab pdf report_filled.docx -o report_filled.pdf --preview-dir ./previews --dpi 150
-```
-
-> [!TIP]
-> **Windows PowerShell**: Replace `\` line continuations with `` ` `` or run on one line. Relative image paths in `payload.json` accept both `/` and `\`, and CLI stdio configures UTF-8 safely on Windows consoles.
-
-<details>
-<summary>Expected JSON output from Step 2 (abbreviated)</summary>
-
-```json
-{
-  "output_path": "report_filled.docx",
-  "filled_cover_fields": ["专业", "报告人", "学号", "班级", "实验时间", "实验报告提交时间"],
-  "filled_sections": ["实验步骤与结果", "实验结论"],
-  "images_inserted": 2,
-  "sanitized": true,
-  "audit": { "passed": true, "pass_count": 12, "total_checks": 12, "issues": [] },
-  "pdf": { "pdf_path": "report_filled.pdf", "engine": "dxpdf", "size_bytes": 406582, "elapsed_ms": 286.2 }
-}
-```
-
-</details>
-
-### 3. Python SDK
-
-```python
-from docx_lab_plugin import audit_docx, convert_to_pdf, fill_docx_inplace, inspect_docx, render_pdf_pages
-
-slots = inspect_docx("examples/lab_report/template.docx")
-fill_docx_inplace("examples/lab_report/template.docx", payload, "report_filled.docx", sanitize_wps=True)
-assert audit_docx("report_filled.docx")["passed"]
-
-convert_to_pdf("report_filled.docx", "report_filled.pdf", engine="auto")
-render_pdf_pages("report_filled.pdf", "previews", dpi=150)
-```
-
----
-
-## MCP Server & AI Agent Plugin
-
-Ships simultaneously as a **FastMCP stdio server** (`docx-lab-mcp`, compatible with `mcp` v1 and v2) and a ready-to-load **Antigravity Plugin Bundle** (`plugin.json`, `mcp_config.json`, `skills/lab-report-docx/SKILL.md`).
-
-| MCP Tool | Purpose |
-| :--- | :--- |
-| `inspect_docx_template` | Discover cover slots, fillable table sections, red prompts, usable cell widths, and WPS diagnostics |
-| `fill_docx_report` | Patch template in-place from JSON, apply WPS sanitization + 12-point audit, and optionally export PDF |
-| `audit_docx_wps` | Run the 12-point OOXML fidelity & WPS compatibility audit on any `.docx` |
-| `convert_docx_to_pdf` | Export PDF (`auto` / `dxpdf` / `libreoffice`) with optional PNG page previews |
-
-- **Antigravity Plugin**: Clone or symlink into `~/.gemini/config/plugins/docx-lab-plugin` (or `.agents/plugins/docx-lab-plugin`).
-- **Claude Code**:
-  ```bash
-  claude mcp add docx-lab-plugin -- uv run --directory /ABSOLUTE/PATH/TO/docx-lab-plugin docx-lab-mcp
-  ```
-- **Local MCP Inspector**:
-  ```bash
-  npx @modelcontextprotocol/inspector uv run --directory /ABSOLUTE/PATH/TO/docx-lab-plugin docx-lab-mcp
-  ```
-
-<details>
-<summary>Cursor / Claude Desktop JSON configuration (macOS / Linux / Windows)</summary>
-
-```json
-{
-  "mcpServers": {
-    "docx-lab-plugin": {
-      "command": "uv",
-      "args": ["run", "--directory", "/ABSOLUTE/PATH/TO/docx-lab-plugin", "docx-lab-mcp"]
-    }
-  }
-}
-```
-
-On Windows, use forward slashes such as `"C:/Users/YourName/docx-lab-plugin"`.
-
-</details>
-
----
-
 ## Evaluation & Benchmarks
 
 All metrics below are generated by [`eval/run_eval.py`](./eval/run_eval.py) and archived in [`eval/results/latest.json`](./eval/results/latest.json). See [`BENCHMARKS.md`](./BENCHMARKS.md) for environment caveats and metric definitions.
@@ -201,8 +216,6 @@ All metrics below are generated by [`eval/run_eval.py`](./eval/run_eval.py) and 
 | `complex_merged_stress` (`gridSpan`/`vMerge`, OMML math, `tblHeader`) | `7/12` | **`12/12`** | Valid / 3 pages | `130.1 ms` | PASS |
 | `edge_no_ref_jpeg_portrait` (no ref body, tall JPEG cap, untouched `exact` row) | — | **`12/12`** | Valid / 2 pages | `97.9 ms` | PASS |
 | `negative_robustness` (corrupt ZIP, strict raw audit, missing image) | — | **3/3 checks** | — | — | PASS |
-
-Reproduce tests and evaluations locally (also verified across Ubuntu, macOS, and Windows in CI):
 
 ```bash
 uv run --extra dev pytest -v

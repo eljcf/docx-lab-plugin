@@ -1,0 +1,44 @@
+{
+  "name": "docx-lab-plugin",
+  "version": "0.1.0",
+  "description": "In-place OOXML lab report template filler with 7-point WPS Office compatibility sanitization, 12-point automated auditing, and Word-free Rust dxpdf PDF rendering.",
+  "author": {
+    "name": "eljcf",
+    "url": "https://github.com/eljcf"
+  },
+  "homepage": "https://github.com/eljcf/docx-lab-plugin",
+  "repository": "https://github.com/eljcf/docx-lab-plugin",
+  "license": "MIT",
+  "keywords": [
+    "docx",
+    "ooxml",
+    "wps-office",
+    "pdf",
+    "dxpdf",
+    "lab-report",
+    "mcp"
+  ],
+  "skills": "./skills/",
+  "mcpServers": "./.codex-plugin/mcp.json",
+  "interface": {
+    "displayName": "Lab Report DOCX & PDF",
+    "shortDescription": "In-place .docx lab report filler, WPS sanitizer, 12-point auditor, and Word-free PDF exporter.",
+    "longDescription": "Patch structured university and engineering .docx lab report templates in-place without rebuilding formatting. Preserves headers, footers, borders, and multi-slot cover underlines, applies 7-point WPS Office compatibility sanitization with 12 automated OOXML checks, and renders PDFs via Rust+Skia dxpdf without Microsoft Word or WPS Office.",
+    "developerName": "eljcf",
+    "category": "Productivity",
+    "capabilities": [
+      "Interactive",
+      "Read",
+      "Write"
+    ],
+    "websiteURL": "https://github.com/eljcf/docx-lab-plugin",
+    "defaultPrompt": [
+      "Inspect this .docx lab report template and list all fillable cover fields and table sections",
+      "Fill this .docx lab report template in-place with my experiment steps and screenshots, then audit WPS compatibility",
+      "Convert the filled .docx report to PDF with dxpdf and render PNG page previews for visual inspection"
+    ],
+    "brandColor": "#2563EB",
+    "composerIcon": "./assets/logo.svg",
+    "logo": "./assets/logo.svg"
+  }
+}

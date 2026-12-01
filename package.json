@@ -1,0 +1,38 @@
+{
+  "name": "docx-lab-plugin",
+  "version": "0.1.0",
+  "description": "In-place OOXML lab report template filler with 7-point WPS Office compatibility sanitization, 12-point automated auditing, and Word-free Rust dxpdf PDF rendering.",
+  "icon": "./assets/logo.svg",
+  "license": "MIT",
+  "author": "eljcf",
+  "homepage": "https://github.com/eljcf/docx-lab-plugin",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/eljcf/docx-lab-plugin.git"
+  },
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "agent-skill",
+    "mcp",
+    "docx",
+    "wps",
+    "pdf"
+  ],
+  "files": [
+    "cordis.patch.yml",
+    "skills",
+    "assets/logo.svg",
+    "src",
+    "pyproject.toml",
+    "uv.lock",
+    "README.md",
+    "LICENSE"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

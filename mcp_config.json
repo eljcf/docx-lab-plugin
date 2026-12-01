@@ -5,7 +5,7 @@
       "args": [
         "run",
         "--directory",
-        "${PLUGIN_DIR}",
+        "${PLUGIN_ROOT}",
         "docx-lab-mcp"
       ]
     }

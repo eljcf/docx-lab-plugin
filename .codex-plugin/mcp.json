@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "docx-lab-plugin": {
+      "command": "uv",
+      "args": [
+        "run",
+        "docx-lab-mcp"
+      ],
+      "cwd": "."
+    }
+  }
+}
