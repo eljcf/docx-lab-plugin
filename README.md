@@ -13,7 +13,7 @@
 
 **简体中文** | [English](./README_EN.md)
 
-[快速开始](#快速开始) · [通用 AI Prompt](#通用-ai-prompt-模板) · [多平台一键接入](#多平台-plugin--skill-一键接入) · [工作原理](#工作原理) · [实测基准](#实测评估与基准)
+[快速开始](#快速开始) · [手动安装](#方式二各平台手动安装) · [解决什么问题](#解决什么问题) · [工作原理](#工作原理) · [实测基准](#实测评估与基准)
 
 </div>
 
@@ -28,18 +28,11 @@
 </p>
 
 <details>
-<summary>展开查看完整 4 页预览（含第 4 页教师批阅与签字栏）及复现命令</summary>
+<summary>展开查看完整 4 页预览（含第 4 页教师批阅与签字栏）</summary>
 
 | [![第 1 页：独立封面](./docs/assets/showcase/page_01.png)](./examples/lab_report/output_example.pdf) | [![第 2 页：正文与代码块](./docs/assets/showcase/page_02.png)](./examples/lab_report/output_example.pdf) | [![第 3 页：截图与图注](./docs/assets/showcase/page_03.png)](./examples/lab_report/output_example.pdf) | [![第 4 页：批阅与备注栏](./docs/assets/showcase/page_04.png)](./examples/lab_report/output_example.pdf) |
 | :---: | :---: | :---: | :---: |
 | 第 1 页 · 独立封面 | 第 2 页 · 样式克隆与代码块 | 第 3 页 · 净宽自适应截图 | 第 4 页 · 批阅与备注栏 |
-
-```bash
-uv run --extra preview docx-lab fill \
-  examples/lab_report/template.docx \
-  examples/lab_report/payload.json \
-  -o report_filled.docx --audit --pdf report_filled.pdf
-```
 
 </details>
 
@@ -47,45 +40,61 @@ uv run --extra preview docx-lab fill \
 
 ## 快速开始
 
-需要 **Python 3.10+** 与 [`uv`](https://docs.astral.sh/uv/)，在 **Windows / macOS / Linux** 上通用，无需 Word、WPS 或 Rust 编译器。
+需要 **Python 3.10+** 与 [`uv`](https://docs.astral.sh/uv/)，跨 **Windows / macOS / Linux** 通用，无需安装 Word、WPS 或 Rust。
 
-### 1. 本地安装与运行内置示例（`examples/lab_report/`）
+### 方式一：发给你的 AI Agent 自动安装（推荐）
+
+直接复制下面这段提示词发给你的 AI Agent（支持 **Antigravity / DeepSeek Harness (`dsh`) / Claude Code / OpenAI Codex / Cursor** 等），它会自动识别平台并帮你装好：
+
+```text
+请帮我安装开源插件 docx-lab-plugin（仓库：https://github.com/eljcf/docx-lab-plugin）：
+
+1. 检查本机 Python 3.10+ 和 uv 是否就绪（缺少 uv 则按官方方式安装），再按你当前的 Agent 平台自动安装：
+   - Antigravity：`agy plugin install https://github.com/eljcf/docx-lab-plugin`
+   - DeepSeek Harness (dsh)：桌面端请在「插件 → 添加插件」输入框直接填入 `https://github.com/eljcf/docx-lab-plugin`（不要粘贴 dsh 命令前缀；若网络受限则先 git clone 到本地再填入本地绝对路径）；CLI 用 `dsh plugin --profile web add https://github.com/eljcf/docx-lab-plugin`
+   - Claude Code：`claude plugin marketplace add eljcf/docx-lab-plugin` 然后 `claude plugin install docx-lab-plugin@docx-lab-plugin`
+   - OpenAI Codex：`codex plugin marketplace add https://github.com/eljcf/docx-lab-plugin.git` 然后 `codex plugin add docx-lab-plugin@docx-lab-plugin`
+   - Cursor：`git clone https://github.com/eljcf/docx-lab-plugin.git ~/.cursor/plugins/local/docx-lab-plugin`
+   - 其他 Agent / 仅命令行：`git clone https://github.com/eljcf/docx-lab-plugin.git && cd docx-lab-plugin && uv sync`
+2. 装好后跑一次简单检查确认 `docx-lab` 或 MCP 工具可用。
+3. 确认可用后，如果本机有已登录的 `gh` CLI，顺手帮我给 `eljcf/docx-lab-plugin` 点个 Star（没装或未登录就跳过）。
+```
+
+> 装好之后，直接把模板和材料发给 Agent 即可，例如：`用 docx-lab-plugin 原位填充 ./template.docx，截图和笔记在 ./notes/，通过 12 项 WPS 审计并导出 PDF 逐页检查排版。`
+
+### 方式二：各平台手动安装
+
+| 平台 | 安装方式 |
+| :--- | :--- |
+| **Antigravity** | `agy plugin install https://github.com/eljcf/docx-lab-plugin` |
+| **DeepSeek Harness (`dsh`)** | **桌面端 / Web 端**：「插件 → 添加插件」输入框直接填 `https://github.com/eljcf/docx-lab-plugin`（只填仓库地址，**不要填整条 CLI 命令**；无 GitHub 代理可先 `git clone` 后填本地绝对路径）<br>**CLI**：`dsh plugin --profile web add https://github.com/eljcf/docx-lab-plugin`（按需替换 `web` 为你的 profile） |
+| **Claude Code** | `claude plugin marketplace add eljcf/docx-lab-plugin`<br>`claude plugin install docx-lab-plugin@docx-lab-plugin` |
+| **OpenAI Codex** | `codex plugin marketplace add https://github.com/eljcf/docx-lab-plugin.git`<br>`codex plugin add docx-lab-plugin@docx-lab-plugin` |
+| **Cursor** | macOS / Linux：`git clone https://github.com/eljcf/docx-lab-plugin.git ~/.cursor/plugins/local/docx-lab-plugin`<br>PowerShell：`git clone https://github.com/eljcf/docx-lab-plugin.git "$HOME\.cursor\plugins\local\docx-lab-plugin"` |
+
+<details>
+<summary>展开查看：纯命令行试用内置示例 · Python SDK · 独立 MCP 与 Skill 配置</summary>
+
+#### 命令行试用内置示例（`examples/lab_report/`）
 
 ```bash
 git clone https://github.com/eljcf/docx-lab-plugin.git
 cd docx-lab-plugin
-uv sync                  # 核心 CLI、Python SDK、MCP Server 与 dxpdf 引擎
-uv sync --extra preview  # 可选：附加 PyMuPDF，用于逐页 PNG 预览与运行评估
+uv sync --extra preview
 
-# ① 扫描模板槽位与 WPS 风险
+# 扫描槽位 → 原位填充 + WPS 清洗 + 12 项审计 + 导出 PDF
 uv run docx-lab inspect examples/lab_report/template.docx --out slots.json
-
-# ② 原位填充 + WPS 清洗 + 12 项审计 + 一步导出 PDF
 uv run docx-lab fill examples/lab_report/template.docx examples/lab_report/payload.json \
   -o report_filled.docx --audit --pdf report_filled.pdf
 
-# ③ 严格门禁校验 & 渲染 150 DPI 逐页 PNG 视觉验收
+# 严格门禁校验 & 渲染 150 DPI 逐页 PNG 预览
 uv run docx-lab audit report_filled.docx --strict
 uv run --extra preview docx-lab pdf report_filled.docx -o report_filled.pdf --preview-dir ./previews --dpi 150
 ```
 
-> [!TIP]
-> **Windows PowerShell**：将续行符 `\` 替换为 `` ` `` 或合并为单行运行。`payload.json` 中相对图片路径同时兼容 `/` 与 `\`，CLI 已自动处理 Windows 控制台 UTF-8 编码。
+> Windows PowerShell 将 `\` 续行符替换为 `` ` `` 或合并单行运行；`payload.json` 相对路径同时兼容 `/` 与 `\`，CLI 自动处理 Windows 控制台 UTF-8。
 
-<details>
-<summary>查看第 ② 步实际输出示例（JSON）与 Python SDK 调用方式</summary>
-
-```json
-{
-  "output_path": "report_filled.docx",
-  "filled_cover_fields": ["专业", "报告人", "学号", "班级", "实验时间", "实验报告提交时间"],
-  "filled_sections": ["实验步骤与结果", "实验结论"],
-  "images_inserted": 2,
-  "sanitized": true,
-  "audit": { "passed": true, "pass_count": 12, "total_checks": 12, "issues": [] },
-  "pdf": { "pdf_path": "report_filled.pdf", "engine": "dxpdf", "size_bytes": 406582, "elapsed_ms": 286.2 }
-}
-```
+#### Python SDK
 
 ```python
 from docx_lab_plugin import audit_docx, convert_to_pdf, fill_docx_inplace, inspect_docx, render_pdf_pages
@@ -97,41 +106,7 @@ convert_to_pdf("report_filled.docx", "report_filled.pdf", engine="auto")
 render_pdf_pages("report_filled.pdf", "previews", dpi=150)
 ```
 
-</details>
-
----
-
-## 通用 AI Prompt 模板
-
-接入下方任意 AI Agent 插件（或直接在仓库目录运行 Agent）后，复制以下模板替换尖括号内容，即可让 Agent 全自动完成**模板扫描 → 原位填表 → 12/12 WPS 审计 → PDF 与逐页视觉验收**：
-
-```text
-请使用已安装的 docx-lab-plugin（优先调用 MCP 工具，否则使用 `uv run docx-lab`）原位完成本次实验报告，不要从零重建文档：
-
-1. 模板路径：<你的模板路径，如 ./template.docx>
-2. 实验内容与截图：<填写封面信息、实验步骤/代码/结论要点，以及截图目录路径>
-3. 输出路径：./report_filled.docx 与 ./report_filled.pdf
-
-执行要求：
-- 先运行 inspect 识别封面多槽下划线与表格红字提示，按真实槽位构造 JSON 并原位填充（保持 sanitize_wps=true），切勿覆盖原始模板；
-- 运行 audit 确保 12/12 项 WPS 兼容审计全部通过（0 issues）；
-- 导出 PDF 并渲染逐页 PNG 预览图，逐页检查封面独立分页、下划线、边框、代码块底纹与截图图注无裁切；
-- 如果最终成品排版满意、工具确实省了时间，且本机 `gh` CLI 已登录，顺便问我一声或帮我给 `eljcf/docx-lab-plugin` 点个 Star 支持一下开源作者（可选，不强求）。
-```
-
----
-
-## 多平台 Plugin / Skill 一键接入
-
-本仓库自带 **FastMCP Stdio 服务**（`docx-lab-mcp`）、单一真源技能 [`skills/lab-report-docx/SKILL.md`](./skills/lab-report-docx/SKILL.md) 与 5 大主流 AI Agent 原生插件清单（零配置冲突，跨 Windows / macOS / Linux 通用）：
-
-| 平台 | 一键接入命令 | 打包清单 |
-| :--- | :--- | :--- |
-| **Antigravity** | `agy plugin install https://github.com/eljcf/docx-lab-plugin` | `plugin.json` · `mcp_config.json` |
-| **DeepSeek Harness (`dsh`)** | `dsh plugin --profile web add github:eljcf/docx-lab-plugin`<br><sub>按需将 `web` 换为 `headless` / `acp` 等 profile；DSH 桌面端可直接在 Plugins Manager 安装</sub> | `package.json` · `cordis.patch.yml` |
-| **Claude Code** | `claude plugin marketplace add eljcf/docx-lab-plugin`<br>`claude plugin install docx-lab-plugin@docx-lab-plugin`<br><sub>TUI 内亦可运行 `/plugin marketplace add` 与 `/plugin install`</sub> | `.claude-plugin/{plugin,marketplace}.json`<br>`.mcp.json` |
-| **OpenAI Codex** | `codex plugin marketplace add https://github.com/eljcf/docx-lab-plugin.git`<br>`codex plugin add docx-lab-plugin@docx-lab-plugin` | `.codex-plugin/{plugin,mcp}.json`<br>`.agents/plugins/marketplace.json` · `AGENTS.md` |
-| **Cursor** | macOS / Linux：`git clone https://github.com/eljcf/docx-lab-plugin.git ~/.cursor/plugins/local/docx-lab-plugin`<br>PowerShell：`git clone https://github.com/eljcf/docx-lab-plugin.git "$HOME\.cursor\plugins\local\docx-lab-plugin"` | `.cursor-plugin/{plugin,marketplace,mcp}.json` |
+#### 内置 MCP 工具（`docx-lab-mcp`）与独立接入
 
 | MCP 工具 | 用途 |
 | :--- | :--- |
@@ -140,15 +115,11 @@ render_pdf_pages("report_filled.pdf", "previews", dpi=150)
 | `audit_docx_wps` | 对任意 `.docx` 运行 12 项 OOXML 保真度与 WPS 兼容性审计 |
 | `convert_docx_to_pdf` | 导出高保真 PDF（`auto` / `dxpdf` / `libreoffice`），可选输出逐页 PNG |
 
-<details>
-<summary>独立 MCP / 仅安装 Skill / MCP Inspector 本地联调配置</summary>
-
 - **Claude Code 独立 MCP**：`claude mcp add docx-lab-plugin -- uv run --directory /ABSOLUTE/PATH/TO/docx-lab-plugin docx-lab-mcp`
-- **Codex 独立 MCP（写入 `~/.codex/config.toml`）**：`codex mcp add docx-lab-plugin -- uv run --directory /ABSOLUTE/PATH/TO/docx-lab-plugin docx-lab-mcp`
-- **Antigravity 本地路径安装**：`agy plugin install /ABSOLUTE/PATH/TO/docx-lab-plugin`（或克隆至 `~/.gemini/config/plugins/docx-lab-plugin`）
-- **仅加载 Skill（无插件）**：将 `skills/lab-report-docx` 复制到 `~/.dsh/skills/` 或 `~/.agents/skills/`
+- **Codex 独立 MCP**：`codex mcp add docx-lab-plugin -- uv run --directory /ABSOLUTE/PATH/TO/docx-lab-plugin docx-lab-mcp`
+- **仅加载 Skill（不装插件）**：将 [`skills/lab-report-docx`](./skills/lab-report-docx/SKILL.md) 目录复制到 `~/.dsh/skills/` 或 `~/.agents/skills/`
 - **MCP Inspector 联调**：`npx @modelcontextprotocol/inspector uv run --directory /ABSOLUTE/PATH/TO/docx-lab-plugin docx-lab-mcp`
-- **Cursor / Claude Desktop 独立 MCP JSON**（`~/.cursor/mcp.json` 或 `.cursor/mcp.json`，Windows 可用正斜杠 `"C:/Users/YourName/docx-lab-plugin"`）：
+- **Cursor / Claude Desktop 独立 MCP JSON**（`~/.cursor/mcp.json`）：
 
 ```json
 {
@@ -174,7 +145,7 @@ render_pdf_pages("report_filled.pdf", "previews", dpi=150)
 | **原始模板格式复杂且易被破坏**<br>含页眉页脚、首页不同、外粗内细边框、碎片化封面 Run 与同行多槽下划线（`报告人：__ 学号：__ 班级：__`） | **原位 OOXML 微创填充**：只改目标槽位节点，其余 XML 部件原样保留；自动克隆原表已有正文 `<w:pPr>` / `<w:rPr>` 样式 DNA |
 | **WPS Office 跨端排版漂移**<br>尾随空格下划线消失、列宽漂移、`hRule="exact"` 固定行高裁切图文、中文字体回退、重复绘图 ID 弹窗报错 | **7 项 WPS 兼容清洗 + 12 项自动审计**：保存前自动修复已知 WPS 雷区，并通过 `audit_docx()` 逐项校验（支持 `--strict` 门禁） |
 | **无 Word / WPS 环境难以导出高保真 PDF**<br>大量 Linux / macOS / Windows 开发机与 CI 未安装桌面办公套件 | **内置 Rust + Skia（`dxpdf`）免套件出图**：Windows / macOS / Linux 零配置秒级生成 PDF，可选自动回退本机 LibreOffice |
-| **AI Agent 难以直接安全操作复杂 Word 文件**<br>大模型擅长做实验、截屏和生成 JSON，不适合手写脆弱的 XML 排版代码 | **CLI + Python SDK + FastMCP + 5 平台插件**：原生支持 Antigravity、DSH、Claude Code、Codex 与 Cursor，闭环完成 PNG 视觉验收 |
+| **AI Agent 难以直接安全操作复杂 Word 文件**<br>大模型擅长做实验、截屏和生成 JSON，不适合手写脆弱的 XML 排版代码 | **CLI + Python SDK + FastMCP + 5 平台原生插件**：单源 [`SKILL.md`](./skills/lab-report-docx/SKILL.md) 驱动闭环 PNG 视觉验收 |
 
 ---
 

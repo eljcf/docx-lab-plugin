@@ -22,12 +22,14 @@
   ],
   "files": [
     "cordis.patch.yml",
+    "locale",
     "skills",
     "assets/logo.svg",
     "src",
     "pyproject.toml",
     "uv.lock",
     "README.md",
+    "README_EN.md",
     "LICENSE"
   ],
   "dsh": {

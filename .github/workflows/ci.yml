@@ -77,6 +77,10 @@ jobs:
           assert "prepare" not in pkg.get("scripts", {}), "Do not ship a prepare script"
           assert Path(pkg["icon"]).is_file(), f"Missing package.json icon: {pkg['icon']}"
           assert "dsh-plugin" in pkg.get("keywords", [])
+          for loc in ("locale/en.json", "locale/zh.json"):
+              loc_data = json.loads(Path(loc).read_text(encoding="utf-8"))
+              assert isinstance(loc_data.get("meta", {}).get("title"), str) and loc_data["meta"]["title"].strip()
+              assert isinstance(loc_data.get("meta", {}).get("description"), str) and loc_data["meta"]["description"].strip()
           patch_path = Path(pkg["dsh"]["bundle"]["patch"])
           assert patch_path.is_file(), f"Missing DSH patch: {patch_path}"
           patch_text = patch_path.read_text(encoding="utf-8")
