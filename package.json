@@ -22,9 +22,11 @@
   ],
   "files": [
     "cordis.patch.yml",
+    "screenshots.json",
     "locale",
     "skills",
     "assets/logo.svg",
+    "assets/icon.png",
     "src",
     "pyproject.toml",
     "uv.lock",
