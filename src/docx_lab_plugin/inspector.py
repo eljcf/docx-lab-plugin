@@ -76,6 +76,21 @@ def _extract_cover_fields_from_paragraph(p_idx: int, paragraph: Any) -> list[dic
             else:
                 segments.append((is_ul, txt))
 
+        # Handle legacy .doc templates where the colon is trapped at the start of an
+        # underlined value run (e.g. ['学院', '：        '] instead of ['学院：', '        ']).
+        for seg_idx in range(len(segments) - 1):
+            is_ul, seg_text = segments[seg_idx]
+            next_is_ul, next_text = segments[seg_idx + 1]
+            if (not is_ul) and next_is_ul and next_text:
+                if (
+                    next_text[0] in ("：", ":")
+                    and not next_text.startswith(("://", ":\\"))
+                    and seg_text.rstrip()
+                    and seg_text.rstrip()[-1] not in ("：", ":")
+                ):
+                    segments[seg_idx] = (False, seg_text + next_text[0])
+                    segments[seg_idx + 1] = (True, next_text[1:])
+
         for seg_idx, (is_ul, seg_text) in enumerate(segments):
             if is_ul:
                 continue

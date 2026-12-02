@@ -344,3 +344,213 @@ def test_audit_corrupted_zip_and_patcher_validation_errors(
             {"sections": {"实验结论": [{"type": "unknown_widget", "text": "x"}]}},
             tmp_path / "err.docx",
         )
+
+
+def test_legacy_doc_cover_fidelity_rebalance_fonts_numpr_and_section_break(tmp_path: Path) -> None:
+    """Regression suite for legacy .doc-converted templates:
+    1. Colons trapped inside underlined runs are lifted cleanly onto label runs.
+    2. Wide underlines (44+ spaces) preserve exact visual width without 10-space truncation.
+    3. Multi-slot cover lines rebalance overflow (e.g. 10-digit student ID) into sibling slack.
+    4. Cover runs inherit the template's native font (no mixed Heiti/Songti runs).
+    5. Cover page isolation uses a nextPage section break (keeps titlePg on cover only,
+       avoids WPS phantom blank Page 2, and preserves dxpdf cover isolation).
+    6. Body DNA cloning strips w:numPr and subheadings set keep_with_next=True.
+    """
+    import pymupdf
+    from docx.oxml import OxmlElement, parse_xml
+    from docx.oxml.ns import nsdecls
+
+    from docx_lab_plugin import convert_to_pdf
+    from docx_lab_plugin.patcher import _visual_width
+
+    doc = Document()
+    sec = doc.sections[0]
+    sec.different_first_page_header_footer = True
+    sec.header.paragraphs[0].add_run("课程实验报告页眉")
+    fp = sec.footer.paragraphs[0]
+    fp._p.append(parse_xml(f'<w:fldSimple {nsdecls("w")} w:instr="PAGE"/>'))
+
+    # Cover paragraphs WITHOUT explicit w:eastAsia (matches legacy .doc conversion)
+    p_title = doc.add_paragraph()
+    p_title.add_run("深 圳 大 学 实 验 报 告")
+
+    p_course = doc.add_paragraph()
+    p_course.add_run("      课程名称：")
+    r_c = p_course.add_run("         计算机图形学                    ")
+    r_c.underline = True
+
+    p_col = doc.add_paragraph()
+    p_col.add_run("学院")
+    r_col = p_col.add_run("：" + " " * 44)
+    r_col.underline = True
+
+    p_major = doc.add_paragraph()
+    p_major.add_run("      专业")
+    r_maj = p_major.add_run("：" + " " * 44)
+    r_maj.underline = True
+
+    p_multi = doc.add_paragraph()
+    p_multi.add_run("      报告人")
+    r_name = p_multi.add_run("：" + " " * 8)
+    r_name.underline = True
+    p_multi.add_run("学号")
+    r_id = p_multi.add_run("：" + " " * 7)
+    r_id.underline = True
+    p_multi.add_run("班级：")
+    r_cls = p_multi.add_run(" " * 15)
+    r_cls.underline = True
+
+    p_date = doc.add_paragraph()
+    p_date.add_run("      实验报告提交时间：")
+    r_dt = p_date.add_run("      年   月   日              ")
+    r_dt.underline = True
+
+    p_foot = doc.add_paragraph()
+    p_foot.add_run("教务部制")
+
+    # Table with numbered-list reference paragraph (w:numPr) in Row 0
+    tbl = doc.add_table(rows=3, cols=1)
+    tbl._tbl.tblPr.append(
+        parse_xml(
+            f'<w:tblBorders {nsdecls("w")}>'
+            '  <w:top w:val="single" w:sz="4" w:space="0" w:color="000000"/>'
+            '  <w:left w:val="single" w:sz="4" w:space="0" w:color="000000"/>'
+            '  <w:bottom w:val="single" w:sz="4" w:space="0" w:color="000000"/>'
+            '  <w:right w:val="single" w:sz="4" w:space="0" w:color="000000"/>'
+            '  <w:insideH w:val="single" w:sz="4" w:space="0" w:color="000000"/>'
+            '  <w:insideV w:val="single" w:sz="4" w:space="0" w:color="000000"/>'
+            "</w:tblBorders>"
+        )
+    )
+    tbl.cell(0, 0).paragraphs[0].add_run("实验目的与要求：")
+    p_num = tbl.cell(0, 0).add_paragraph()
+    p_num_pr = p_num._p.get_or_add_pPr()
+    num_pr = OxmlElement("w:numPr")
+    ilvl = OxmlElement("w:ilvl")
+    ilvl.set(qn("w:val"), "0")
+    num_id = OxmlElement("w:numId")
+    num_id.set(qn("w:val"), "1")
+    num_pr.append(ilvl)
+    num_pr.append(num_id)
+    p_num_pr.append(num_pr)
+    p_num.add_run("原始编号模板条目。")
+
+    tbl.cell(1, 0).paragraphs[0].add_run("实验过程及内容：")
+    tbl.cell(2, 0).paragraphs[0].add_run("指导教师批阅意见：")
+
+    tpl_path = tmp_path / "legacy_template.docx"
+    doc.save(str(tpl_path))
+
+    with zipfile.ZipFile(tpl_path, "r") as z_orig:
+        orig_hf_parts = sorted(
+            n for n in z_orig.namelist()
+            if (n.startswith("word/header") or n.startswith("word/footer")) and n.endswith(".xml")
+        )
+
+    out_docx = tmp_path / "legacy_filled.docx"
+    summary = fill_docx_inplace(
+        tpl_path,
+        {
+            "cover_fields": {
+                "学院": "计算机与软件学院",
+                "专业": "计算机科学",
+                "报告人": "吴禹佟",
+                "学号": "2024150287",
+                "班级": "03",
+                "实验报告提交时间": "2026年11月3日",
+            },
+            "sections": {
+                "实验目的与要求": [{"type": "paragraph", "text": "完成 OpenGL 飞机射击游戏。"}],
+                "实验过程及内容": [
+                    {"type": "subheading", "text": "一、总体设计"},
+                    {"type": "paragraph", "text": "采用基本图元绘制己方飞机、敌机与子弹。"},
+                ],
+            },
+        },
+        out_docx,
+        sanitize_wps=True,
+    )
+
+    assert set(summary["filled_cover_fields"]) == {"学院", "专业", "报告人", "学号", "班级", "实验报告提交时间"}
+    audit = audit_docx(out_docx)
+    assert audit["passed"] is True, audit["issues"]
+    assert audit["pass_count"] == 12
+
+    with zipfile.ZipFile(out_docx, "r") as z_out:
+        out_hf_parts = sorted(
+            n for n in z_out.namelist()
+            if (n.startswith("word/header") or n.startswith("word/footer")) and n.endswith(".xml")
+        )
+        assert out_hf_parts == orig_hf_parts
+
+    out_doc = Document(str(out_docx))
+
+    # 1 & 2. Trapped colons lifted & wide underlines preserve exact visual width
+    col_ul = [r.text for r in out_doc.paragraphs[2].runs if r.underline and r.text]
+    maj_ul = [r.text for r in out_doc.paragraphs[3].runs if r.underline and r.text]
+    dt_ul = [r.text for r in out_doc.paragraphs[5].runs if r.underline and r.text]
+    assert col_ul and not col_ul[0].startswith(("：", ":"))
+    assert _visual_width(col_ul[0]) == 44
+    assert maj_ul and not maj_ul[0].startswith(("：", ":"))
+    assert _visual_width(maj_ul[0]) == 44
+    assert dt_ul and _visual_width(dt_ul[0]) == _visual_width("      年   月   日              ")
+
+    # 3. Multi-slot rebalance keeps total underlined visual width == 8 + 7 + 15 == 30
+    multi_uls = [r.text for r in out_doc.paragraphs[4].runs if r.underline and r.text]
+    assert [t.strip() for t in multi_uls] == ["吴禹佟", "2024150287", "03"]
+    assert all(not t.startswith(("：", ":")) for t in multi_uls)
+    assert sum(_visual_width(t) for t in multi_uls) == 30
+
+    # 4. Uniform cover font (all Songti, no hardcoded Heiti mismatch)
+    for p in out_doc.paragraphs[:7]:
+        for r in p.runs:
+            if (r.text or "").strip():
+                rf = r._r.find(f"{qn('w:rPr')}/{qn('w:rFonts')}")
+                assert rf is not None
+                assert rf.get(qn("w:eastAsia")) == "宋体"
+
+    # 5. nextPage section break isolates cover; titlePg kept on cover section only
+    cover_sect = out_doc.paragraphs[6]._p.find(f"{qn('w:pPr')}/{qn('w:sectPr')}")
+    assert cover_sect is not None
+    type_el = cover_sect.find(qn("w:type"))
+    assert type_el is not None and type_el.get(qn("w:val")) == "nextPage"
+    assert cover_sect.find(qn("w:titlePg")) is not None
+    body_sect = out_doc.element.body.find(qn("w:sectPr"))
+    assert body_sect is not None and body_sect.find(qn("w:titlePg")) is None
+
+    # 6. Zero w:numPr leaked onto filled paragraphs; subheading has keep_with_next=True
+    for row_idx in (0, 1):
+        for p in out_doc.tables[0].rows[row_idx].cells[0].paragraphs[1:]:
+            assert p._p.find(f".//{qn('w:numPr')}") is None
+    sub_p = out_doc.tables[0].rows[1].cells[0].paragraphs[1]
+    assert sub_p.text == "一、总体设计"
+    assert sub_p.paragraph_format.keep_with_next is True
+
+    # 7. dxpdf renders cover isolated on Page 1 with zero table leakage
+    out_pdf = tmp_path / "legacy_filled.pdf"
+    convert_to_pdf(out_docx, out_pdf, engine="dxpdf")
+    pd = pymupdf.open(str(out_pdf))
+    try:
+        assert len(pd) >= 2
+        assert "教务部制" in pd[0].get_text()
+        assert "实验目的与要求" not in pd[0].get_text()
+        assert "实验目的与要求" in pd[1].get_text()
+    finally:
+        pd.close()
+
+
+def test_heiti_cover_template_still_inherits_heiti_font(synthetic_template: Path, tmp_path: Path) -> None:
+    """Templates whose cover explicitly uses Heiti must continue inheriting Heiti on filled runs."""
+    out_docx = tmp_path / "heiti_filled.docx"
+    fill_docx_inplace(
+        synthetic_template,
+        {"cover_fields": {"专业": "计算机科学与技术"}, "sections": {}},
+        out_docx,
+        sanitize_wps=True,
+    )
+    doc = Document(str(out_docx))
+    major_p = next(p for p in doc.paragraphs if "专业" in p.text)
+    val_run = next(r for r in major_p.runs if "计算机科学与技术" in (r.text or ""))
+    rf = val_run._r.find(f"{qn('w:rPr')}/{qn('w:rFonts')}")
+    assert rf is not None
+    assert rf.get(qn("w:eastAsia")) == "黑体"

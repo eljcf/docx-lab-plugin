@@ -6,6 +6,7 @@ to guarantee zero ``FutureWarning`` emissions across lxml versions.
 
 from __future__ import annotations
 
+import copy
 from collections.abc import Iterable, Mapping
 from typing import Any
 
@@ -170,6 +171,31 @@ R_PR_ORDER: tuple[str, ...] = (
     "w:specVanish",
     "w:oMath",
     "w:rPrChange",
+)
+
+SECT_PR_ORDER: tuple[str, ...] = (
+    "w:headerReference",
+    "w:footerReference",
+    "w:footnotePr",
+    "w:endnotePr",
+    "w:type",
+    "w:pgSz",
+    "w:pgMar",
+    "w:paperSrc",
+    "w:pgBorders",
+    "w:lnNumType",
+    "w:pgNumType",
+    "w:cols",
+    "w:formProt",
+    "w:vAlign",
+    "w:noEndnote",
+    "w:titlePg",
+    "w:textDirection",
+    "w:bidi",
+    "w:rtlGutter",
+    "w:docGrid",
+    "w:printerSettings",
+    "w:sectPrChange",
 )
 
 SETTINGS_ORDER: tuple[str, ...] = (
@@ -687,7 +713,9 @@ def sanitize_for_wps(
         compat.append(OxmlElement("w:ulTrailSpace"))
         summary["ul_trail_space_added"] = True
 
-    # 2. Insert hard <w:br w:type="page"/> inside the last paragraph before first table
+    # 2. Isolate cover page from first table via a nextPage section break on the last cover
+    #    paragraph (avoids WPS phantom blank Page 2 caused by trailing <w:br w:type="page"/>
+    #    before a multi-page table while staying 100% compatible with Word, LibreOffice, and dxpdf).
     body_el = doc.element.body
     if enforce_cover_break and doc.tables:
         has_cover, has_break = has_hard_page_break_before_first_table(body_el)
@@ -699,16 +727,55 @@ def sanitize_for_wps(
             )
             if first_tbl_idx > 0:
                 prev_el = body_children[first_tbl_idx - 1]
-                br_run = OxmlElement("w:r")
-                br_el = OxmlElement("w:br")
-                br_el.set(qn("w:type"), "page")
-                br_run.append(br_el)
-                if prev_el.tag == qn("w:p"):
-                    prev_el.append(br_run)
+                body_sect = body_el.find(qn("w:sectPr"))
+                if body_sect is not None:
+                    cover_sect = copy.deepcopy(body_sect)
+                    for existing_type in list(cover_sect.findall(qn("w:type"))):
+                        cover_sect.remove(existing_type)
+                    type_el = OxmlElement("w:type")
+                    type_el.set(qn("w:val"), "nextPage")
+                    insert_in_schema_order(cover_sect, type_el, SECT_PR_ORDER)
+
+                    # Keep titlePg (Different First Page) on the cover section only; remove it
+                    # and first-page header/footer refs from Section 2 so Page 2 shows body headers/footers.
+                    body_title_pg = body_sect.find(qn("w:titlePg"))
+                    if body_title_pg is not None:
+                        body_sect.remove(body_title_pg)
+                        for ref_tag in ("w:headerReference", "w:footerReference"):
+                            for ref in list(body_sect.findall(qn(ref_tag))):
+                                if ref.get(qn("w:type")) == "first":
+                                    body_sect.remove(ref)
+
+                    # Do not restart page numbering on Section 2 if Section 1 already carries w:start
+                    body_pg_num = body_sect.find(qn("w:pgNumType"))
+                    if body_pg_num is not None and body_pg_num.get(qn("w:start")) is not None:
+                        del body_pg_num.attrib[qn("w:start")]
+
+                    if prev_el.tag == qn("w:p"):
+                        target_p = prev_el
+                    else:
+                        target_p = OxmlElement("w:p")
+                        body_children[first_tbl_idx].addprevious(target_p)
+
+                    p_pr = target_p.find(qn("w:pPr"))
+                    if p_pr is None:
+                        p_pr = OxmlElement("w:pPr")
+                        target_p.insert(0, p_pr)
+                    existing_p_sect = p_pr.find(qn("w:sectPr"))
+                    if existing_p_sect is not None:
+                        p_pr.remove(existing_p_sect)
+                    insert_in_schema_order(p_pr, cover_sect, P_PR_ORDER)
                 else:
-                    br_p = OxmlElement("w:p")
-                    br_p.append(br_run)
-                    body_children[first_tbl_idx].addprevious(br_p)
+                    br_run = OxmlElement("w:r")
+                    br_el = OxmlElement("w:br")
+                    br_el.set(qn("w:type"), "page")
+                    br_run.append(br_el)
+                    if prev_el.tag == qn("w:p"):
+                        prev_el.append(br_run)
+                    else:
+                        br_p = OxmlElement("w:p")
+                        br_p.append(br_run)
+                        body_children[first_tbl_idx].addprevious(br_p)
                 summary["cover_break_added"] = True
 
     dyn_targets = _normalize_row_targets(dynamic_row_indices)

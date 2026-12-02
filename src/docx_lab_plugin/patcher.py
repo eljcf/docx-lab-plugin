@@ -128,10 +128,66 @@ def _visual_width(text: str) -> int:
     return sum(2 if ord(ch) > 127 else 1 for ch in text)
 
 
-def _format_padded_value(val: str, orig_len: int) -> str:
+def _format_padded_value(val: str, target_vis_len: int, *, min_pad: int = 2) -> str:
+    """Center ``val`` inside an underline slot preserving ``target_vis_len`` visual spaces."""
     vis_len = _visual_width(val)
-    pad_each = max(2, min(10, (orig_len - vis_len) // 2))
-    return (" " * pad_each) + val + (" " * pad_each)
+    rem = target_vis_len - vis_len
+    if rem >= 2 * min_pad:
+        left_pad = rem // 2
+        right_pad = rem - left_pad
+    else:
+        left_pad = min_pad
+        right_pad = min_pad
+    return (" " * left_pad) + val + (" " * right_pad)
+
+
+def _get_explicit_east_asia(r_pr: Any | None) -> str | None:
+    if r_pr is None:
+        return None
+    r_fonts = r_pr.find(qn("w:rFonts"))
+    if r_fonts is None:
+        return None
+    ea = r_fonts.get(qn("w:eastAsia"))
+    return ea.strip() if ea and ea.strip() else None
+
+
+def _detect_cover_east_asia_font(doc: Any, paragraph: Any) -> str:
+    """Resolve the cover page's native East Asian font to avoid mixed-font cover runs.
+
+    Search priority:
+    1. Explicit ``w:eastAsia`` on any run in ``paragraph``.
+    2. Explicit ``w:eastAsia`` on other cover paragraphs (preferring field-sized runs).
+    3. ``styles.xml`` ``docDefaults`` or ``Normal`` paragraph style ``w:eastAsia``.
+    4. ``"宋体"`` (matching :func:`sanitize_for_wps` default so untouched and filled runs agree).
+    """
+    for run in paragraph.runs:
+        ea = _get_explicit_east_asia(run._r.find(qn("w:rPr")))
+        if ea:
+            return ea
+
+    for cover_p in _iter_cover_paragraphs(doc):
+        if cover_p._p is paragraph._p:
+            continue
+        if "：" not in cover_p.text and ":" not in cover_p.text:
+            continue
+        for run in cover_p.runs:
+            ea = _get_explicit_east_asia(run._r.find(qn("w:rPr")))
+            if ea:
+                return ea
+
+    styles_el = getattr(getattr(doc, "styles", None), "element", None)
+    if styles_el is not None:
+        doc_def_rpr = styles_el.find(f"{qn('w:docDefaults')}/{qn('w:rPrDefault')}/{qn('w:rPr')}")
+        ea = _get_explicit_east_asia(doc_def_rpr)
+        if ea:
+            return ea
+        for style_el in styles_el.findall(qn("w:style")):
+            if style_el.get(qn("w:type")) == "paragraph" and style_el.get(qn("w:default")) in ("1", "true"):
+                ea = _get_explicit_east_asia(style_el.find(qn("w:rPr")))
+                if ea:
+                    return ea
+
+    return "宋体"
 
 
 def _clear_red_color_if_present(r_pr: Any) -> None:
@@ -157,13 +213,17 @@ def _iter_cover_paragraphs(doc: Any) -> list[Any]:
 def _patch_cover_paragraph_inplace(
     paragraph: Any,
     field_values: dict[str, str],
+    *,
+    cover_east_asia: str = "宋体",
 ) -> list[str]:
     """Surgically fill cover label+value slots in a single paragraph without losing formatting.
 
     Handles:
     - Fragmented label runs (e.g. ``['专', '业：', '     ']``)
-    - Multi-slot lines (e.g. ``报告人：___ 学号：___ 班级：___``)
-    - Labels with existing underline runs (updated in-place preserving exact ``w:rPr``)
+    - Legacy ``.doc`` colons trapped inside underlined runs (e.g. ``['学院', '：     ']``)
+    - Multi-slot lines (e.g. ``报告人：___ 学号：___ 班级：___``) with right-edge width rebalancing
+    - Exact visual underline width preservation (no arbitrary 10-space cap)
+    - Native cover font inheritance (no hardcoded font mismatch)
     - Labels without existing underline runs (cleanly inserts underlined value runs)
 
     Returns:
@@ -177,26 +237,29 @@ def _patch_cover_paragraph_inplace(
     has_any_underline = any(bool(r.underline) for r in runs)
 
     if has_any_underline:
+        # Pass 1: Scan runs to discover all matched (label, ul_group, orig_vis_len) slots.
+        # Also handles colons trapped at the start of an underlined run (legacy .doc conversion).
         active_label: str | None = None
         label_buffer = ""
         last_non_ul_idx: int | None = None
+        matched_slots: list[dict[str, Any]] = []
 
         i = 0
         while i < len(runs):
             r = runs[i]
             if not bool(r.underline):
                 label_buffer += r.text or ""
-                last_non_ul_idx = i
+                if (r.text or "") != "":
+                    last_non_ul_idx = i
+                elif last_non_ul_idx is None:
+                    last_non_ul_idx = i
                 matches = list(LABEL_RE.finditer(label_buffer))
                 if matches:
                     last_match = matches[-1]
                     trailing = label_buffer[last_match.end() :]
                     if trailing.strip(_BLANK_SLOT_CHARS) == "":
                         cand = last_match.group(1).strip()
-                        if cand in field_values:
-                            active_label = cand
-                        else:
-                            active_label = None
+                        active_label = cand if cand in field_values else None
                 i += 1
             else:
                 ul_group = [i]
@@ -205,22 +268,103 @@ def _patch_cover_paragraph_inplace(
                     ul_group.append(j)
                     j += 1
 
-                if active_label is not None and active_label in field_values:
-                    val = str(field_values[active_label])
-                    first_ul = runs[ul_group[0]]
-                    orig_len = sum(len(runs[k].text or "") for k in ul_group)
-                    first_ul.text = _format_padded_value(val, orig_len)
-                    ensure_run_fonts(
-                        first_ul._r,
-                        default_east_asia="黑体",
-                        default_ascii="Times New Roman",
+                colon_lift_run_idx: int | None = None
+                colon_target_idx: int | None = None
+                if active_label is None and label_buffer.rstrip():
+                    # Check if the underlined group starts with a trapped colon belonging to the label
+                    first_nonempty_ul = next(
+                        (k for k in ul_group if (runs[k].text or "") != ""),
+                        None,
                     )
-                    for k in ul_group[1:]:
-                        runs[k].text = ""
-                    filled.append(active_label)
+                    if first_nonempty_ul is not None:
+                        ul_txt = runs[first_nonempty_ul].text or ""
+                        if (
+                            ul_txt[0] in ("：", ":")
+                            and not ul_txt.startswith(("://", ":\\"))
+                            and label_buffer.rstrip()[-1] not in ("：", ":")
+                        ):
+                            combined = label_buffer + ul_txt[0]
+                            matches = list(LABEL_RE.finditer(combined))
+                            if matches:
+                                last_match = matches[-1]
+                                if combined[last_match.end() :].strip(_BLANK_SLOT_CHARS) == "":
+                                    cand = last_match.group(1).strip()
+                                    if cand in field_values and last_non_ul_idx is not None:
+                                        active_label = cand
+                                        colon_lift_run_idx = first_nonempty_ul
+                                        colon_target_idx = last_non_ul_idx
+
+                if active_label is not None and active_label in field_values:
+                    # Lift trapped colon out of underlined run onto the label run
+                    if colon_lift_run_idx is not None and colon_target_idx is not None:
+                        lifted_txt = runs[colon_lift_run_idx].text or ""
+                        runs[colon_target_idx].text = (runs[colon_target_idx].text or "") + lifted_txt[0]
+                        runs[colon_lift_run_idx].text = lifted_txt[1:]
+
+                    orig_vis_len = sum(_visual_width(runs[k].text or "") for k in ul_group)
+                    matched_slots.append(
+                        {
+                            "label": active_label,
+                            "val": str(field_values[active_label]),
+                            "ul_group": ul_group,
+                            "orig_vis_len": orig_vis_len,
+                        }
+                    )
                     active_label = None
                     label_buffer = ""
+                else:
+                    # Unmatched underline slot: reset label buffer so later slots on the same
+                    # multi-slot line parse cleanly without stale text from an earlier label.
+                    label_buffer = ""
                 i = j
+
+        # Pass 2: Compute exact target visual widths; on multi-slot lines rebalance any overflow
+        # from tight slots (e.g. 10-digit student ID) into excess padding of roomier sibling slots.
+        is_multi_slot = len(matched_slots) > 1 or (
+            len(matched_slots) == 1 and len(LABEL_RE.findall(paragraph.text)) > 1
+        )
+        min_pad = 1 if is_multi_slot else 2
+
+        for slot in matched_slots:
+            vis = _visual_width(slot["val"])
+            slot["vis_len"] = vis
+            slot["min_vis_len"] = vis + 2 * min_pad
+            slot["target_vis_len"] = max(slot["orig_vis_len"], slot["min_vis_len"])
+            slot["overflow"] = max(0, slot["target_vis_len"] - slot["orig_vis_len"])
+
+        total_overflow = sum(s["overflow"] for s in matched_slots)
+        if total_overflow > 0 and len(matched_slots) > 1:
+            # Absorb overflow from sibling slots that have spare padding beyond their minimum
+            donors = sorted(
+                (s for s in matched_slots if s["target_vis_len"] > s["min_vis_len"]),
+                key=lambda s: s["target_vis_len"] - s["min_vis_len"],
+                reverse=True,
+            )
+            remaining = total_overflow
+            for donor in donors:
+                if remaining <= 0:
+                    break
+                slack = donor["target_vis_len"] - donor["min_vis_len"]
+                take = min(slack, remaining)
+                donor["target_vis_len"] -= take
+                remaining -= take
+
+        for slot in matched_slots:
+            ul_group = slot["ul_group"]
+            first_ul = runs[ul_group[0]]
+            first_ul.text = _format_padded_value(
+                slot["val"],
+                slot["target_vis_len"],
+                min_pad=min_pad,
+            )
+            ensure_run_fonts(
+                first_ul._r,
+                default_east_asia=cover_east_asia,
+                default_ascii="Times New Roman",
+            )
+            for k in ul_group[1:]:
+                runs[k].text = ""
+            filled.append(slot["label"])
 
         # Handle trailing label at end of paragraph that had no underline run after it
         if active_label is not None and active_label in field_values:
@@ -244,7 +388,7 @@ def _patch_cover_paragraph_inplace(
             new_r.underline = True
             ensure_run_fonts(
                 new_r._r,
-                default_east_asia="黑体",
+                default_east_asia=cover_east_asia,
                 default_ascii="Times New Roman",
             )
             filled.append(active_label)
@@ -291,7 +435,7 @@ def _patch_cover_paragraph_inplace(
             nr.underline = True
         ensure_run_fonts(
             nr._r,
-            default_east_asia="黑体",
+            default_east_asia=cover_east_asia,
             default_ascii="Times New Roman",
         )
 
@@ -323,7 +467,7 @@ def _clone_clean_dna(ref_p: Any) -> tuple[Any | None, Any | None]:
     cloned_p_pr = None
     if p_pr is not None:
         cloned_p_pr = copy.deepcopy(p_pr)
-        for tag in ("w:pageBreakBefore", "w:keepNext", "w:sectPr"):
+        for tag in ("w:pageBreakBefore", "w:keepNext", "w:sectPr", "w:numPr"):
             el = cloned_p_pr.find(qn(tag))
             if el is not None:
                 cloned_p_pr.remove(el)
@@ -616,7 +760,12 @@ def fill_docx_inplace(
     filled_cover_fields: list[str] = []
     if cover_fields:
         for para in _iter_cover_paragraphs(doc):
-            newly_filled = _patch_cover_paragraph_inplace(para, cover_fields)
+            cover_ea = _detect_cover_east_asia_font(doc, para)
+            newly_filled = _patch_cover_paragraph_inplace(
+                para,
+                cover_fields,
+                cover_east_asia=cover_ea,
+            )
             for label in newly_filled:
                 if label not in filled_cover_fields:
                     filled_cover_fields.append(label)
@@ -671,7 +820,7 @@ def fill_docx_inplace(
                         )
                     kind = str(item.get("type", "paragraph")).strip().lower()
                     if kind == "subheading":
-                        _insert_cloned_paragraph(
+                        sub_p = _insert_cloned_paragraph(
                             cell,
                             str(item.get("text", "")),
                             ref_p_pr,
@@ -681,6 +830,7 @@ def fill_docx_inplace(
                             space_before_pt=6,
                             space_after_pt=3,
                         )
+                        sub_p.paragraph_format.keep_with_next = True
                     elif kind == "paragraph":
                         _insert_cloned_paragraph(
                             cell,

@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.1] - 2026-12-02
+
+### Fixed
+- **Legacy `.doc` Colon-Inside-Underline Detection & Lifting (`inspector.py`, `patcher.py`)**: Cover fields whose colon is trapped at the start of an underlined run (e.g. `['学院', '：        ']`, `['报告人', '：    ']`) are now automatically discovered by `inspect_docx()` and lifted cleanly onto the preceding label run during `fill_docx_inplace()`.
+- **Exact Cover Underline Width Preservation & Multi-Slot Rebalancing (`patcher.py`)**: Removed the hardcoded 10-space padding cap in `_format_padded_value()` and switched width measurement to visual character widths (`_visual_width()`), preserving wide institutional cover underlines (e.g. 44-space slots) verbatim. Multi-slot cover lines (e.g. `报告人 / 学号 / 班级`) now absorb overflow from tight slots (such as 10-digit student IDs) out of roomier sibling slots so the right edge remains aligned.
+- **Native Cover Font Inheritance (`patcher.py`)**: Replaced the hardcoded `"黑体"` fallback on filled cover runs with `_detect_cover_east_asia_font()` (paragraph runs → sibling cover runs → `styles.xml` `docDefaults`/`Normal` → `"宋体"` matching `sanitize_for_wps()`), eliminating mixed 黑体/宋体 cover typography.
+- **WPS Phantom Blank Page 2 Elimination (`sanitizer.py`)**: Replaced trailing `<w:br w:type="page"/>` cover page breaks with a schema-ordered `nextPage` section break (`w:pPr/w:sectPr/w:type="nextPage"`, keeping `w:titlePg` on the cover section only and stripping it from Section 2), eliminating phantom blank Page 2 in WPS Office on full-page covers with multi-page tables while keeping full header/footer fidelity and `dxpdf` cover isolation.
+- **Body Style DNA & Subheading Pagination (`patcher.py`)**: Stripped `w:numPr` when cloning body paragraph style DNA so numbered reference cells never leak auto-numbering onto filled paragraphs, and set `keep_with_next=True` on `subheading` blocks to prevent orphan subheadings.
+
 ## [0.1.0] - 2026-12-01
 
 ### Added

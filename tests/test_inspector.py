@@ -93,6 +93,56 @@ def test_inspect_missing_file_raises(tmp_path: Path) -> None:
         inspect_docx(tmp_path / "does_not_exist.docx")
 
 
+def test_inspect_legacy_doc_colons_inside_underlined_runs(tmp_path: Path) -> None:
+    """Legacy .doc conversions often trap colons inside underlined runs (e.g. ['学院', '：   '])."""
+    from docx import Document
+
+    doc = Document()
+    p_proj = doc.add_paragraph()
+    p_proj.add_run("      实验项目名称")
+    r_proj = p_proj.add_run("：     期中大作业          ")
+    r_proj.underline = True
+
+    p_col = doc.add_paragraph()
+    p_col.add_run("学院")
+    r_col = p_col.add_run("：" + " " * 44)
+    r_col.underline = True
+
+    p_major = doc.add_paragraph()
+    p_major.add_run("      专业")
+    r_major = p_major.add_run("：" + " " * 44)
+    r_major.underline = True
+
+    p_multi = doc.add_paragraph()
+    p_multi.add_run("      报告人")
+    r1 = p_multi.add_run("：" + " " * 8)
+    r1.underline = True
+    p_multi.add_run("学号")
+    r2 = p_multi.add_run("：" + " " * 7)
+    r2.underline = True
+    p_multi.add_run("班级：")
+    r3 = p_multi.add_run(" " * 15)
+    r3.underline = True
+
+    doc.add_table(rows=1, cols=1)
+    tpl = tmp_path / "legacy_colons.docx"
+    doc.save(str(tpl))
+
+    result = inspect_docx(tpl)
+    by_label = {item["label"]: item for item in result["cover_fields"]}
+    for required in ("实验项目名称", "学院", "专业", "报告人", "学号", "班级"):
+        assert required in by_label, f"Missing label {required!r} in {list(by_label)}"
+        assert by_label[required]["has_underline"] is True
+
+    assert by_label["实验项目名称"]["current_value"] == "期中大作业"
+    assert by_label["实验项目名称"]["is_empty"] is False
+    assert by_label["学院"]["is_empty"] is True
+    assert by_label["专业"]["is_empty"] is True
+    for idx, lbl in enumerate(("报告人", "学号", "班级")):
+        assert by_label[lbl]["multi_slot_line"] is True
+        assert by_label[lbl]["slot_index"] == idx
+
+
 @pytest.mark.skipif(not POC_TEMPLATE.is_file(), reason="Reference PoC template_raw.docx not present")
 def test_inspect_real_poc_template() -> None:
     result = inspect_docx(POC_TEMPLATE)

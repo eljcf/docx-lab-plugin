@@ -8,7 +8,7 @@ from .inspector import inspect_docx
 from .patcher import fill_docx_inplace
 from .sanitizer import sanitize_for_wps
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 
 __all__ = [
     "__version__",

@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "docx-lab-plugin"
-version = "0.1.0"
+version = "0.1.1"
 description = "In-place DOCX lab report editor with WPS Office compatibility sanitization and Rust+Skia (dxpdf) PDF conversion."
 readme = "README.md"
 license = { text = "MIT" }
