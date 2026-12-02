@@ -527,14 +527,17 @@ def test_legacy_doc_cover_fidelity_rebalance_fonts_numpr_and_section_break(tmp_p
     assert sub_p.paragraph_format.keep_with_next is True
 
     # 7. dxpdf renders cover isolated on Page 1 with zero table leakage
+    #    (Assert on ASCII markers so the check stays deterministic on headless Linux without CJK fonts)
     out_pdf = tmp_path / "legacy_filled.pdf"
     convert_to_pdf(out_docx, out_pdf, engine="dxpdf")
     pd = pymupdf.open(str(out_pdf))
     try:
         assert len(pd) >= 2
-        assert "教务部制" in pd[0].get_text()
-        assert "实验目的与要求" not in pd[0].get_text()
-        assert "实验目的与要求" in pd[1].get_text()
+        p1_txt = pd[0].get_text()
+        p2_txt = pd[1].get_text()
+        assert "2024150287" in p1_txt
+        assert "OpenGL" not in p1_txt
+        assert "OpenGL" in p2_txt
     finally:
         pd.close()
 
