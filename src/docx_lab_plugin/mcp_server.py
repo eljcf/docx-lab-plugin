@@ -10,9 +10,12 @@ try:
 except ModuleNotFoundError:  # mcp >= 2.0 renamed FastMCP -> MCPServer
     from mcp.server.mcpserver import MCPServer as FastMCP
 
-from docx_lab_plugin import create_docx, edit_docx, inspect_docx
+from docx_lab_plugin import __version__, create_docx, edit_docx, inspect_docx
 
-mcp = FastMCP("docx-lab-plugin")
+try:
+    mcp = FastMCP("docx-lab-plugin", version=__version__)
+except TypeError:  # older mcp 1.x FastMCP without a version kwarg
+    mcp = FastMCP("docx-lab-plugin")
 
 
 def _json(data: Any) -> str:

@@ -45,6 +45,14 @@
 帮我安装 https://github.com/eljcf/docx-lab-plugin ，根据你当前的平台自动配置好插件或 MCP 服务。
 ```
 
+### 一句话检查版本与更新
+
+已安装旧版时，把下面这句话发给 AI Agent 即可自动比对本地版本与 GitHub 最新版本并升级：
+
+```text
+检查我本地安装的 docx-lab-plugin 版本（运行 docx-lab -V 或查看插件目录的 plugin.json），对比 https://github.com/eljcf/docx-lab-plugin 的最新版本号；如果本地版本落后，按当前平台方式帮我更新到最新版。
+```
+
 ### 手动安装
 
 | 平台 | 安装命令 |

@@ -290,6 +290,8 @@ def test_mcp_tools_registered():
     tools = asyncio.run(mcp_server.mcp.list_tools())
     names = {t.name for t in tools}
     assert names == {"inspect_docx_structure", "edit_docx_file", "create_docx_file"}
+    if hasattr(mcp_server.mcp, "version"):
+        assert mcp_server.mcp.version == __version__
     for t in tools:
         assert t.description and len(t.description) > 40
 

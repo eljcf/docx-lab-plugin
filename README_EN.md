@@ -45,6 +45,14 @@ Focused strictly on reading, editing, and creating `.docx` files—no validation
 Install https://github.com/eljcf/docx-lab-plugin and configure the plugin or MCP server for your current platform.
 ```
 
+### One-prompt version check & update
+
+Already installed an earlier version? Paste this prompt into your AI Agent to check and update:
+
+```text
+Check my locally installed docx-lab-plugin version (via docx-lab -V or plugin.json), compare it against the latest version on https://github.com/eljcf/docx-lab-plugin, and update it for my current platform if outdated.
+```
+
 ### Manual install
 
 | Platform | Command |
