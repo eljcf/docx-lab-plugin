@@ -4,98 +4,64 @@
 
 # docx-lab-plugin
 
-**In-place `.docx` lab report filling · WPS Office sanitization · Word-free PDF export**
+**Edit `.docx` files in place · Create new `.docx` from JSON · Open cleanly in Word and WPS**
 
 [![CI](https://github.com/eljcf/docx-lab-plugin/actions/workflows/ci.yml/badge.svg)](https://github.com/eljcf/docx-lab-plugin/actions/workflows/ci.yml)
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/downloads/)
-[![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-4B5563)](#quick-start)
+[![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-4B5563)](#install-as-an-agent-plugin)
 [![License: MIT](https://img.shields.io/badge/License-MIT-10B981)](./LICENSE)
 
 [简体中文](./README.md) | **English**
 
-[Quick Start](#quick-start) · [Capabilities](#key-capabilities) · [How It Works](#how-it-works) · [Benchmarks](#benchmarks)
+[What it does](#what-it-does) · [Install](#install-as-an-agent-plugin) · [Quick start](#quick-start) · [Operations & blocks](#operations--blocks) · [Compatibility & limits](#compatibility--limits)
 
 </div>
 
 <p align="center">
-  <a href="./examples/lab_report/output_example.pdf">
-    <img src="./docs/assets/showcase_banner_en.png" alt="Before and after comparison of raw template vs in-place filled PDF output" width="100%" />
-  </a>
+  <img src="./docs/assets/architecture_en.svg" alt="docx-lab-plugin architecture: Read Structure -> Edit In Place or Create From JSON -> Clean Word and WPS .docx" width="100%" />
 </p>
-
-<p align="center">
-  <sub>Generated from <a href="./examples/lab_report/"><code>examples/lab_report/</code></a> · zero Microsoft Word or WPS Office required · click to view the <a href="./examples/lab_report/output_example.pdf">4-page PDF</a></sub>
-</p>
-
-<details>
-<summary>View all 4 rendered pages (including Page 4 teacher sign-off block)</summary>
-
-| [![Page 1: Cover](./docs/assets/showcase/page_01.png)](./examples/lab_report/output_example.pdf) | [![Page 2: Body & Code](./docs/assets/showcase/page_02.png)](./examples/lab_report/output_example.pdf) | [![Page 3: Figures](./docs/assets/showcase/page_03.png)](./examples/lab_report/output_example.pdf) | [![Page 4: Sign-Off](./docs/assets/showcase/page_04.png)](./examples/lab_report/output_example.pdf) |
-| :---: | :---: | :---: | :---: |
-| Page 1 · Isolated Cover | Page 2 · Cloned Body & Code | Page 3 · Fitted Screenshots | Page 4 · Sign-Off & Remarks |
-
-</details>
 
 ---
 
-## Quick Start
+## What it does
 
-### Install via AI Agent (Recommended)
+Focused strictly on reading, editing, and creating `.docx` files—no validation pipelines, no template banks, and no heavy PDF/screenshot dependencies:
 
-Send this single prompt to any AI Agent (Antigravity / DSH / Claude Code / Codex / Cursor):
+| Job | MCP Tool | CLI Command | Python SDK | Summary |
+| :--- | :--- | :--- | :--- | :--- |
+| **Read structure** | `inspect_docx_structure` | `docx-lab inspect` | `inspect_docx()` | Page setup, default fonts, indexed outline of headings/paragraphs/tables, and template form slots |
+| **Modify existing** | `edit_docx_file` | `docx-lab edit` | `edit_docx()` | Modify content while preserving styles, headers/footers, and borders; inserted text clones nearby formatting |
+| **Create new** | `create_docx_file` | `docx-lab create` | `create_docx()` | Build a clean `.docx` directly from JSON blocks (headings, lists, tables, images, code, page numbers) |
+
+---
+
+## Install as an agent plugin
+
+> Requires **Python 3.10+** and [`uv`](https://docs.astral.sh/uv/). Works across Windows, macOS, and Linux without needing Word or WPS installed at runtime.
+
+### One-prompt AI Agent install
 
 ```text
-Install https://github.com/eljcf/docx-lab-plugin for my current agent platform, verify it works, and if `gh` CLI is signed in locally, feel free to star the repo.
+Install https://github.com/eljcf/docx-lab-plugin and configure the plugin or MCP server for your current platform.
 ```
 
-> Requires **Python 3.10+** and [`uv`](https://docs.astral.sh/uv/) on Windows, macOS, or Linux — no Word or WPS needed.
+### Manual install
 
-### Manual Install
-
-| Platform | Install |
+| Platform | Command |
 | :--- | :--- |
 | **Antigravity** | `agy plugin install https://github.com/eljcf/docx-lab-plugin` |
-| **DeepSeek Harness (`dsh`)** | Desktop UI (**Plugins → Add Plugin**): paste `https://github.com/eljcf/docx-lab-plugin` (no CLI prefix); CLI: `dsh plugin --profile web add https://github.com/eljcf/docx-lab-plugin` |
+| **DeepSeek Harness (`dsh`)** | `dsh plugin --profile web add https://github.com/eljcf/docx-lab-plugin` |
 | **Claude Code** | `claude plugin marketplace add eljcf/docx-lab-plugin` → `claude plugin install docx-lab-plugin@docx-lab-plugin` |
 | **OpenAI Codex** | `codex plugin marketplace add https://github.com/eljcf/docx-lab-plugin.git` → `codex plugin add docx-lab-plugin@docx-lab-plugin` |
 | **Cursor** | `git clone https://github.com/eljcf/docx-lab-plugin.git ~/.cursor/plugins/local/docx-lab-plugin` |
 
 <details>
-<summary>Expand for CLI example · Python SDK · Standalone MCP &amp; Skill setup</summary>
+<summary>Standalone MCP server or skill-only setup</summary>
 
-#### Run the Bundled Example (`examples/lab_report/`)
-
-```bash
-git clone https://github.com/eljcf/docx-lab-plugin.git && cd docx-lab-plugin
-uv sync --extra preview
-
-uv run docx-lab inspect examples/lab_report/template.docx --out slots.json
-uv run docx-lab fill examples/lab_report/template.docx examples/lab_report/payload.json \
-  -o report_filled.docx --audit --pdf report_filled.pdf
-uv run docx-lab audit report_filled.docx --strict
-uv run --extra preview docx-lab pdf report_filled.docx -o report_filled.pdf --preview-dir ./previews --dpi 150
-```
-
-#### Python SDK
-
-```python
-from docx_lab_plugin import audit_docx, convert_to_pdf, fill_docx_inplace, inspect_docx, render_pdf_pages
-
-slots = inspect_docx("examples/lab_report/template.docx")
-fill_docx_inplace("examples/lab_report/template.docx", payload, "report_filled.docx", sanitize_wps=True)
-assert audit_docx("report_filled.docx")["passed"]
-convert_to_pdf("report_filled.docx", "report_filled.pdf", engine="auto")
-render_pdf_pages("report_filled.pdf", "previews", dpi=150)
-```
-
-#### MCP Tools (`docx-lab-mcp`) & Standalone Setup
-
-Exposes 4 stdio MCP tools: `inspect_docx_template`, `fill_docx_report`, `audit_docx_wps`, and `convert_docx_to_pdf`.
-
-- **Claude Code**: `claude mcp add docx-lab-plugin -- uv run --directory /ABSOLUTE/PATH/TO/docx-lab-plugin docx-lab-mcp`
-- **Codex**: `codex mcp add docx-lab-plugin -- uv run --directory /ABSOLUTE/PATH/TO/docx-lab-plugin docx-lab-mcp`
-- **Skill only**: copy [`skills/lab-report-docx`](./skills/lab-report-docx/SKILL.md) into `~/.dsh/skills/` or `~/.agents/skills/`
-- **Cursor / Claude Desktop** (`~/.cursor/mcp.json`):
+- **Claude Code MCP**: `claude mcp add docx-lab-plugin -- uv run --directory /ABSOLUTE/PATH/TO/docx-lab-plugin docx-lab-mcp`
+- **Codex MCP**: `codex mcp add docx-lab-plugin -- uv run --directory /ABSOLUTE/PATH/TO/docx-lab-plugin docx-lab-mcp`
+- **Skill only**: Copy [`skills/docx-lab`](./skills/docx-lab/SKILL.md) into `~/.agents/skills/`
+- **Generic `mcp.json`**:
 
 ```json
 {
@@ -112,69 +78,100 @@ Exposes 4 stdio MCP tools: `inspect_docx_template`, `fill_docx_report`, `audit_d
 
 ---
 
-## Key Capabilities
+## Quick start
 
-- **In-place OOXML editing**: Patches only target slots while keeping headers/footers, thick/thin borders, multi-slot cover underlines, and native typography intact.
-- **WPS sanitization & auditing**: Automatically fixes trailing-space underlines, column drift, `hRule="exact"` clipping, and duplicate drawing IDs, gated by 12 automated checks.
-- **Word-free PDF export**: Powered by prebuilt Rust + Skia (`dxpdf`) wheels across Windows, macOS, and Linux, with optional LibreOffice fallback.
-- **Native multi-agent support**: Ships CLI, Python SDK, FastMCP server, and native plugin manifests for 5 major AI agent hosts with PNG visual review.
-
----
-
-## How It Works
-
-<p align="center">
-  <img src="./docs/assets/architecture_en.svg" alt="docx-lab-plugin pipeline: Source Template -> Inspect Slots -> Fill & WPS Sanitize -> Audit & Export PDF" width="100%" />
-</p>
-
-<p align="center">
-  <sub>Inspect slots &amp; risks → Clone native styles &amp; fill in-place → 7-point WPS sanitization → 12-point audit &amp; Word-free PDF / PNG output</sub>
-</p>
-
-<details>
-<summary>View all 7 WPS sanitization passes &amp; 12 automated audit checks</summary>
-
-| # | Check / Pass | What It Guarantees |
-| :-: | :--- | :--- |
-| 1 | `wps_ul_trail_space` | Injects `w:compat/w:ulTrailSpace` so trailing spaces keep underlines in WPS Office |
-| 2 | `cover_page_break` | Inserts `<w:br w:type="page"/>` cleanly before the first table so Page 1 stays isolated |
-| 3 | `table_fixed_layout` | Writes `w:tblLayout="fixed"` in strict `CT_TblPr` order and syncs column widths safely with `gridSpan`/`vMerge` |
-| 4 | `exact_row_height` | Relaxes `hRule="exact"` to `"atLeast"` on dynamic & untouched long rows; adds `w:cantSplit` to compact tail blocks |
-| 5 | `inline_images_only` & `image_width_fit` | Enforces `wp:inline`, scales PNG/JPEG to usable cell width (capping portrait height at `11.5 cm`), and glues captions with `keep_with_next` |
-| 6 | `unique_drawing_ids` | Re-indexes all `wp:docPr` and `pic:cNvPr` IDs to prevent repair prompts in Word/WPS |
-| 7 | `east_asia_font_coverage` / `no_residual_red_hints` / `xml_and_media_integrity` / `header_footer_integrity` / `table_borders` | Writes explicit CJK fonts, clears red hints, validates XML/media with XXE hardening, and creates zero phantom header/footer parts |
-
-</details>
-
----
-
-## Benchmarks
-
-Generated by [`eval/run_eval.py`](./eval/run_eval.py) and archived in [`eval/results/latest.json`](./eval/results/latest.json). Full details in [`BENCHMARKS.md`](./BENCHMARKS.md).
-
-| Scenario | Before | After | PDF Output | Median `dxpdf` Latency (Darwin arm64) | Result |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| `institutional_lab_report` (bundled example) | `7/12` | **`12/12`** | Valid / 4 pages | `191.4 ms` | PASS |
-| `complex_merged_stress` (`gridSpan`/`vMerge`, OMML math, `tblHeader`) | `7/12` | **`12/12`** | Valid / 3 pages | `130.1 ms` | PASS |
-| `edge_no_ref_jpeg_portrait` (no ref body, tall JPEG cap, `exact` row) | — | **`12/12`** | Valid / 2 pages | `97.9 ms` | PASS |
-| `negative_robustness` (corrupt ZIP, strict raw audit, missing image) | — | **3/3 checks** | — | — | PASS |
+### CLI
 
 ```bash
-uv run --extra dev pytest -v && uv run --extra dev python eval/run_eval.py --check
+git clone https://github.com/eljcf/docx-lab-plugin.git && cd docx-lab-plugin
+uv sync
+
+# 1. Inspect outline indices and fillable template slots
+uv run docx-lab inspect examples/lab_report/template.docx
+
+# 2. Edit / fill an existing .docx in place
+uv run docx-lab edit examples/lab_report/template.docx examples/lab_report/fill_ops.json -o report.docx
+
+# 3. Create a new .docx from a JSON spec
+uv run docx-lab create examples/create/spec.json -o summary.docx
+```
+
+### Python SDK
+
+```python
+from docx_lab_plugin import create_docx, edit_docx, inspect_docx
+
+# Modify an existing .docx while keeping its original layout
+info = inspect_docx("contract.docx")
+edit_docx(
+    "contract.docx",
+    [
+        {"op": "replace_text", "find": "2025", "replace": "2026"},
+        {
+            "op": "insert",
+            "section_end": {"heading": "Section 3"},
+            "blocks": [{"type": "paragraph", "text": "Addendum: **monthly reconciliation** applies."}],
+        },
+        {"op": "set_cell", "table": 0, "row": 1, "col": 2, "text": "Confirmed"},
+    ],
+    "contract_edited.docx",
+)
+
+# Create a new .docx directly from JSON
+create_docx(
+    {
+        "header": "Weekly Report",
+        "page_numbers": "Page {PAGE} of {NUMPAGES}",
+        "blocks": [
+            {"type": "title", "text": "Engineering Weekly Report"},
+            {"type": "heading", "text": "1. Highlights", "level": 1},
+            {"type": "bullet_list", "items": ["Refactored core editor", "Passed compatibility suite"]},
+            {"type": "table", "rows": [["Module", "Status"], ["Editor", "Done"], ["Builder", "Done"]]},
+        ],
+    },
+    "weekly_report.docx",
+)
 ```
 
 ---
 
-## Scope & Security
+## Operations & blocks
 
-- **Supported**: `.docx` lab reports, engineering reports, and structured forms (multi-slot cover underlines, code blocks, PNG/JPEG figures, merged tables, basic OMML math, headers/footers).
-- **Limitations**: Legacy `.doc` files require conversion to `.docx` first; WordArt/SmartArt can use `--engine libreoffice`; minimal Linux images may need Noto/Source Han CJK fonts.
-- **Local-First Security**: Zero telemetry, XXE-hardened XML parsing, and `shell=False` subprocess execution — see [`SECURITY.md`](./SECURITY.md).
+Full schemas and locator syntax are documented in [`skills/docx-lab/SKILL.md`](./skills/docx-lab/SKILL.md).
+
+- **8 atomic `edit` operations** (all-or-nothing; failures never write partial files):
+  - `replace_text`: literal or regex replacement across split runs while keeping formatting (`scope`: `all` | `body` | `headers_footers`)
+  - `insert`: insert blocks `after` / `before` a locator, at `section_end` of a heading, or `at` document `"start"` / `"end"`
+  - `replace_paragraph`: rewrite a paragraph's text in place or replace it with blocks
+  - `delete`: delete a single paragraph/table or a `target`..`through` range (preserving section breaks)
+  - `set_cell` / `add_table_row` / `delete_table_row`: write or append cell content, clone row formatting to add rows, or remove rows
+  - `fill_form`: fill template cover underline slots (with multi-slot width rebalancing) and table sections (clearing red hints and isolating cover sections)
+- **10 shared content block types** (`edit` & `create`):
+  - `title` · `heading` (levels 1–6) · `subheading` · `paragraph` (`**bold**` inline markup or rich `runs`)
+  - `bullet_list` · `numbered_list` (multi-level nesting backed by schema-ordered `numbering.xml`)
+  - `table` (shaded header row, `col_widths_cm`, alignment, `merge`)
+  - `image` (auto-fitted to container width and page height, glued captions) · `code` (bordered shaded block) · `page_break`
 
 ---
 
-## Contributing · Acknowledgements · License
+## Compatibility & limits
 
-- **Contributing**: Anonymized edge-case `.docx` templates, WPS fixes, and tests are welcome — see [`CONTRIBUTING.md`](./CONTRIBUTING.md).
-- **Acknowledgements**: [`python-docx`](https://github.com/python-openxml/python-docx) · [`lxml`](https://lxml.de/) · [`dxpdf`](https://github.com/nerdy-pro/dxpdf) · [`PyMuPDF`](https://github.com/pymupdf/PyMuPDF) · [`MCP`](https://github.com/modelcontextprotocol/python-sdk) · [`LibreOffice`](https://www.libreoffice.org/) · [`uv`](https://github.com/astral-sh/uv).
-- **License**: [MIT License](./LICENSE) · Release history in [`CHANGELOG.md`](./CHANGELOG.md).
+- **Zero-warning Word & WPS output**:
+  - **Touched-only normalization**: Untouched runs, inherited fonts, percentage tables, and shape/chart names are never overwritten.
+  - **Strict ECMA-376 child ordering**: Every `w:pPr`, `w:rPr`, `w:tblPr`, `w:tcPr`, `w:trPr`, `w:sectPr`, and `w:compat` element is written in schema order; newly created documents set `compatibilityMode=15` (Word 2013+).
+  - **Cross-suite layout fidelity**: Edited tables sync `tblGrid` widths and relax `exact` row-height clipping traps; cover blanks enable `w:ulTrailSpace`; duplicate `wp:docPr` IDs are deduplicated; illegal XML control characters are stripped.
+- **Limits**:
+  - `.docx` only. Legacy binary `.doc` / `.wps`, `.docm`, and Strict Open XML files must be re-saved as standard `.docx` first (clear errors are raised).
+  - Supported images: `PNG`, `JPEG`, `GIF`, `BMP`, `TIFF` (convert `WebP` / `SVG` beforehand).
+  - Source files are never overwritten unless `overwrite=True` / `--overwrite` is passed; saves are atomic.
+
+---
+
+## Development
+
+```bash
+uv sync --extra dev
+uv run --extra dev pytest -q
+```
+
+[`SECURITY.md`](./SECURITY.md) · [`CONTRIBUTING.md`](./CONTRIBUTING.md) · [`CHANGELOG.md`](./CHANGELOG.md) · [MIT License](./LICENSE)

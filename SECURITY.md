@@ -2,12 +2,12 @@
 
 ## Security Model & Local-First Design
 
-`docx-lab-plugin` processes `.docx`, JSON, image, and `.pdf` files **entirely locally** on your machine:
+`docx-lab-plugin` processes `.docx`, JSON and image files **entirely locally** on your machine:
 
 - **No telemetry or outbound network requests**: Neither the CLI, Python SDK, nor the MCP stdio server sends document content to external servers.
-- **Hardened XML parsing**: The OOXML auditor (`src/docx_lab_plugin/auditor.py`) parses all `.xml` and `.rels` archive members using `lxml.etree.XMLParser(resolve_entities=False, no_network=True)` to guard against XXE (XML External Entity) attacks.
-- **Safe subprocess invocation**: Optional LibreOffice fallback invokes `soffice` with explicit argument arrays (`shell=False`) and an isolated temporary user profile directory.
-- **Non-destructive template handling**: The CLI and MCP tools write to a separate `output_path` and never mutate the source template in-place on disk unless the caller explicitly passes the same path.
+- **Hardened XML parsing**: Documents are parsed by `python-docx`, whose lxml parser disables entity resolution, guarding against XXE (XML External Entity) attacks.
+- **No subprocesses**: The package never launches external programs.
+- **Non-destructive editing**: Output goes to a separate path; writing over the input requires an explicit `overwrite=true`. Saves are atomic (temp file + rename).
 
 > [!IMPORTANT]
 > When exposing `docx-lab-mcp` to an AI agent, remember that the server operates with the local filesystem permissions of the process that launches it. Treat untrusted `.docx` templates and JSON payloads carefully, and keep the MCP server bound to local `stdio` transport rather than exposing it over an untrusted network.
@@ -16,7 +16,8 @@
 
 | Version | Supported |
 | :--- | :---: |
-| `0.1.x` | Yes |
+| `0.2.x` | Yes |
+| `0.1.x` | No |
 
 ## Reporting a Vulnerability
 

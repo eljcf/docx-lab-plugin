@@ -4,6 +4,30 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0] - 2026-12-14
+
+### Added
+- **General editing (`edit_docx`, MCP `edit_docx_file`, CLI `edit`)**: `replace_text` (works across split runs, keeps formatting; regex, count, header/footer scope), `insert` (after/before a paragraph or table, at the end of a heading's section, at document start/end), `replace_paragraph`, `delete` (single or range), `set_cell`, `add_table_row`, `delete_table_row`, and `fill_form` (the previous lab-report filler). Operations are all-or-nothing.
+- **Document creation (`create_docx`, MCP `create_docx_file`, CLI `create`)**: title, headings, paragraphs with `**bold**`/run formatting, nested bullet/numbered lists (real numbering definitions), tables (header row, column widths, merges), images with captions, code blocks, page breaks, header text and `{PAGE}`/`{NUMPAGES}` page numbers. A4 and Chinese typesetting defaults.
+- Shared block renderer (`blocks.py`): inserted content copies pPr/rPr from neighbouring body text.
+
+### Changed
+- Compatibility handling now touches only edited parts: tables are fixed-layout only if their content changed, drawing IDs are renumbered only when duplicated, and untouched runs keep their inherited fonts.
+- `inspect_docx` returns a compact outline (paragraph/table indices usable as edit locators) plus template `form` slots; WPS diagnostics removed.
+- Clear errors for `.doc`/`.wps` binaries, non-ZIP files, Strict Open XML and `.docm`/`.dotx`; atomic saves; input is never overwritten without `overwrite=true`; illegal XML characters are stripped.
+- Skill renamed to `skills/docx-lab` with a two-path workflow (modify / create) and no verification steps.
+
+### Fixed
+- `w:ulTrailSpace` was appended after `w:compatSetting`, violating the `CT_Compat` element order.
+- Every run in the document got `宋体`/`Times New Roman` forced, overriding style-inherited fonts.
+- All tables were forced to fixed layout and had `tblW`/`tcW` rewritten (percentage widths lost) even when untouched.
+- All `wp:docPr` IDs and names were rewritten (`Picture N`), destroying shape/chart names.
+- Rebuilding an un-underlined cover line deleted inline images/fields and duplicated hyperlink text.
+- O(n²) cover-font detection.
+
+### Removed
+- `auditor.py` (12-point audit), `converter.py` (dxpdf/LibreOffice PDF and PyMuPDF previews), `eval/`, `BENCHMARKS.md`, example PDF/screenshots, and the `dxpdf`/`pymupdf` dependencies.
+
 ## [0.1.1] - 2026-12-02
 
 ### Fixed

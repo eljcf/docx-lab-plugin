@@ -1,8 +1,8 @@
 {
   "name": "docx-lab-plugin",
-  "displayName": "Lab Report DOCX & PDF",
-  "version": "0.1.1",
-  "description": "In-place OOXML lab report template filler with 7-point WPS Office compatibility sanitization, 12-point automated auditing, and Word-free Rust dxpdf PDF rendering.",
+  "displayName": "DOCX Lab",
+  "version": "0.2.0",
+  "description": "Edit existing .docx files in place (keeping their layout) or create new ones from JSON; output opens cleanly in Microsoft Word and WPS Office.",
   "author": {
     "name": "eljcf"
   },
@@ -12,12 +12,11 @@
   "logo": "assets/logo.svg",
   "keywords": [
     "docx",
+    "word",
+    "wps",
     "ooxml",
-    "wps-office",
-    "pdf",
-    "dxpdf",
-    "lab-report",
-    "mcp"
+    "mcp",
+    "lab-report"
   ],
   "category": "productivity",
   "tags": [

@@ -1,7 +1,7 @@
 {
   "name": "docx-lab-plugin",
-  "version": "0.1.1",
-  "description": "In-place OOXML lab report template filler with 7-point WPS Office compatibility sanitization, 12-point automated auditing, and Word-free Rust dxpdf PDF rendering.",
+  "version": "0.2.0",
+  "description": "Edit existing .docx files in place (keeping their layout) or create new ones from JSON; output opens cleanly in Microsoft Word and WPS Office.",
   "author": {
     "name": "eljcf",
     "url": "https://github.com/eljcf"
@@ -11,19 +11,18 @@
   "license": "MIT",
   "keywords": [
     "docx",
+    "word",
+    "wps",
     "ooxml",
-    "wps-office",
-    "pdf",
-    "dxpdf",
-    "lab-report",
-    "mcp"
+    "mcp",
+    "lab-report"
   ],
   "skills": "./skills/",
   "mcpServers": "./.codex-plugin/mcp.json",
   "interface": {
-    "displayName": "Lab Report DOCX & PDF",
-    "shortDescription": "In-place .docx lab report filler, WPS sanitizer, 12-point auditor, and Word-free PDF exporter.",
-    "longDescription": "Patch structured university and engineering .docx lab report templates in-place without rebuilding formatting. Preserves headers, footers, borders, and multi-slot cover underlines, applies 7-point WPS Office compatibility sanitization with 12 automated OOXML checks, and renders PDFs via Rust+Skia dxpdf without Microsoft Word or WPS Office.",
+    "displayName": "DOCX Lab",
+    "shortDescription": "Edit .docx in place or create new .docx, Word/WPS compatible.",
+    "longDescription": "Read, edit and create Word documents. Edits keep the original layout: replacements survive split runs, inserted content copies nearby formatting, and only touched parts are normalized. New documents follow common Chinese conventions by default. All output is schema-ordered OOXML that opens without repair prompts in Microsoft Word and WPS Office.",
     "developerName": "eljcf",
     "category": "Productivity",
     "capabilities": [
@@ -33,9 +32,9 @@
     ],
     "websiteURL": "https://github.com/eljcf/docx-lab-plugin",
     "defaultPrompt": [
-      "Inspect this .docx lab report template and list all fillable cover fields and table sections",
-      "Fill this .docx lab report template in-place with my experiment steps and screenshots, then audit WPS compatibility",
-      "Convert the filled .docx report to PDF with dxpdf and render PNG page previews for visual inspection"
+      "Inspect this .docx and show me its headings, tables and fillable slots",
+      "Update this .docx: replace the dates, add a paragraph at the end of section 2 and fill table row 3, keeping the original formatting",
+      "Create a new A4 .docx report with a title, headings, a bullet list and a table from my notes"
     ],
     "brandColor": "#2563EB",
     "composerIcon": "./assets/logo.svg",

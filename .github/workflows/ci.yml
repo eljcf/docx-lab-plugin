@@ -28,7 +28,7 @@ jobs:
           enable-cache: true
           python-version: ${{ matrix.python-version }}
 
-      - name: Sync dependencies (dev + preview)
+      - name: Sync dependencies (dev)
         run: uv sync --extra dev
 
       - name: Validate multi-agent plugin manifests & documentation links
@@ -64,10 +64,10 @@ jobs:
           assert "${PLUGIN_ROOT}" in ag_srv["args"], "mcp_config.json must use ${PLUGIN_ROOT}"
           assert "${PLUGIN_DIR}" not in ag_srv["args"], "mcp_config.json must not use ${PLUGIN_DIR}"
 
-          skill_md = Path("skills/lab-report-docx/SKILL.md")
-          assert skill_md.is_file(), "Missing skills/lab-report-docx/SKILL.md"
+          skill_md = Path("skills/docx-lab/SKILL.md")
+          assert skill_md.is_file(), "Missing skills/docx-lab/SKILL.md"
           skill_text = skill_md.read_text(encoding="utf-8")
-          assert skill_text.startswith("---\n") and "name: lab-report-docx" in skill_text
+          assert skill_text.startswith("---\n") and "name: docx-lab" in skill_text
           assert not Path(".agents/skills").exists(), "Do not duplicate skills into .agents/skills"
 
           # 2. DeepSeek Harness (dsh): package.json + cordis.patch.yml
@@ -115,7 +115,7 @@ jobs:
           cx_market = json.loads(Path(".agents/plugins/marketplace.json").read_text(encoding="utf-8"))
           assert cx_market["plugins"][0]["source"] == {"source": "local", "path": "./"}
           agents_md = Path("AGENTS.md")
-          assert agents_md.is_file() and "skills/lab-report-docx/SKILL.md" in agents_md.read_text(encoding="utf-8")
+          assert agents_md.is_file() and "skills/docx-lab/SKILL.md" in agents_md.read_text(encoding="utf-8")
 
           # 5. Cursor: strict additionalProperties: false manifests + .cursor-plugin/mcp.json
           cur_allowed = {
@@ -186,7 +186,6 @@ jobs:
               Path("README.md"),
               Path("README_EN.md"),
               Path("AGENTS.md"),
-              Path("BENCHMARKS.md"),
               Path("CONTRIBUTING.md"),
               Path("SECURITY.md"),
               Path("CHANGELOG.md"),
@@ -220,14 +219,10 @@ jobs:
       - name: Run pytest test suite
         run: uv run --extra dev pytest -v
 
-      - name: Run reproducible evaluation suite
-        run: uv run --extra dev python eval/run_eval.py --check
-
-      - name: Smoke-test bundled Quickstart example via CLI
+      - name: Smoke-test bundled examples via CLI
         shell: bash
         run: |
           uv run --no-sync docx-lab inspect examples/lab_report/template.docx > /dev/null
-          uv run --no-sync docx-lab fill examples/lab_report/template.docx examples/lab_report/payload.json \
-            -o examples_ci_out.docx --audit --pdf examples_ci_out.pdf
-          uv run --no-sync docx-lab audit examples_ci_out.docx --strict > /dev/null
-          rm -f examples_ci_out.docx examples_ci_out.pdf
+          uv run --no-sync docx-lab edit examples/lab_report/template.docx examples/lab_report/fill_ops.json -o examples_ci_out.docx
+          uv run --no-sync docx-lab create examples/create/spec.json -o examples_ci_create.docx
+          rm -f examples_ci_out.docx examples_ci_create.docx

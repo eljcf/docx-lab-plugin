@@ -1,8 +1,11 @@
-"""Shared pytest fixtures and synthetic template/image builders for docx-lab-plugin."""
+"""Shared pytest fixtures: synthetic templates, pure-Python images and an OOXML schema-order guard."""
 
 from __future__ import annotations
 
-import os
+import struct
+import zipfile
+import zlib
+from collections import Counter
 from pathlib import Path
 from typing import Any
 
@@ -13,29 +16,158 @@ from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.oxml import OxmlElement, parse_xml
 from docx.oxml.ns import nsdecls, qn
 from docx.shared import Cm, Pt, RGBColor
+from lxml import etree
 
-POC_DIR = Path(
-    os.environ.get(
-        "DOCX_LAB_POC_DIR",
-        str(Path(__file__).resolve().parent.parent.parent / "lab_report_poc"),
-    )
-)
-POC_TEMPLATE = POC_DIR / "template_raw.docx"
-POC_STRESS = POC_DIR / "stress_test.docx"
-POC_SHOT_1 = POC_DIR / "shot_1_ftp_block.png"
-POC_SHOT_2 = POC_DIR / "shot_2_ping_block.png"
+from docx_lab_plugin import ooxml
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+EXAMPLE_DIR = REPO_ROOT / "examples" / "lab_report"
+EXAMPLE_TEMPLATE = EXAMPLE_DIR / "template.docx"
+
+W_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+NS = {
+    "w": W_NS,
+    "wp": "http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing",
+    "a": "http://schemas.openxmlformats.org/drawingml/2006/main",
+    "r": "http://schemas.openxmlformats.org/officeDocument/2006/relationships",
+}
 
 
-def make_test_image(path: Path, width: int, height: int, fmt: str = "png", gray: int = 200) -> Path:
-    """Create a valid PNG or JPEG image file of exact pixel dimensions."""
-    import pymupdf
+# --------------------------------------------------------------------------------------
+# Pure-Python images
+# --------------------------------------------------------------------------------------
 
+
+def _png_chunk(tag: bytes, data: bytes) -> bytes:
+    return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
+
+
+def make_png(path: Path, width: int, height: int, rgb: tuple[int, int, int] = (200, 200, 200)) -> Path:
+    """Write a valid solid-colour 8-bit RGB PNG of exact pixel dimensions (zlib + struct only)."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    pix = pymupdf.Pixmap(pymupdf.csRGB, pymupdf.IRect(0, 0, width, height), False)
-    pix.clear_with(gray)
-    data = pix.tobytes(fmt)
+    row = b"\x00" + bytes(rgb) * width
+    raw = row * height
+    ihdr = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
+    data = (
+        b"\x89PNG\r\n\x1a\n"
+        + _png_chunk(b"IHDR", ihdr)
+        + _png_chunk(b"IDAT", zlib.compress(raw, 9))
+        + _png_chunk(b"IEND", b"")
+    )
     path.write_bytes(data)
     return path
+
+
+def make_bmp(path: Path, width: int, height: int, rgb: tuple[int, int, int] = (120, 160, 200)) -> Path:
+    """Write a valid 24-bit uncompressed BMP."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    row_size = (width * 3 + 3) & ~3
+    pixel = bytes((rgb[2], rgb[1], rgb[0]))
+    row = pixel * width + b"\x00" * (row_size - width * 3)
+    pixels = row * height
+    header = b"BM" + struct.pack("<IHHI", 14 + 40 + len(pixels), 0, 0, 54)
+    dib = struct.pack("<IiiHHIIiiII", 40, width, height, 1, 24, 0, len(pixels), 2835, 2835, 0, 0)
+    path.write_bytes(header + dib + pixels)
+    return path
+
+
+# --------------------------------------------------------------------------------------
+# XML helpers
+# --------------------------------------------------------------------------------------
+
+
+def read_part(docx_path: Path, name: str) -> etree._Element:
+    with zipfile.ZipFile(docx_path) as zf:
+        return etree.fromstring(zf.read(name))
+
+
+def part_names(docx_path: Path) -> list[str]:
+    with zipfile.ZipFile(docx_path) as zf:
+        return zf.namelist()
+
+
+def _clark(tag: str) -> str:
+    prefix, local = tag.split(":")
+    if prefix != "w":
+        return ""
+    return f"{{{W_NS}}}{local}"
+
+
+_ORDER_CHECKS: dict[str, tuple[str, ...]] = {
+    "w:pPr": ooxml.P_PR_ORDER,
+    "w:rPr": ooxml.R_PR_ORDER,
+    "w:tblPr": ooxml.TBL_PR_ORDER,
+    "w:tcPr": ooxml.TC_PR_ORDER,
+    "w:trPr": ooxml.TR_PR_ORDER,
+    "w:sectPr": ooxml.SECT_PR_ORDER,
+    "w:compat": ooxml.COMPAT_ORDER,
+    "w:settings": ooxml.SETTINGS_ORDER,
+}
+
+
+def schema_order_violations(root: etree._Element, part: str = "") -> list[str]:
+    """Children of the checked containers must follow the ECMA order of ``ooxml.*_ORDER``."""
+    problems: list[str] = []
+    for container, order in _ORDER_CHECKS.items():
+        pos = {}
+        for i, tag in enumerate(order):
+            clark = _clark(tag)
+            if clark:
+                pos.setdefault(clark, i)
+        for el in root.iter(_clark(container)):
+            last_pos, last_tag = -1, None
+            for child in el:
+                if not isinstance(child.tag, str):
+                    continue
+                p = pos.get(child.tag)
+                if p is None:
+                    continue  # unknown/extension element: ignored
+                if p < last_pos:
+                    problems.append(
+                        f"{part}: <{container}> has {etree.QName(child).localname} after "
+                        f"{etree.QName(last_tag).localname}"
+                    )
+                last_pos, last_tag = p, child.tag
+    return problems
+
+
+def docx_schema_violations(docx_path: Path) -> list[str]:
+    problems: list[str] = []
+    for name in part_names(docx_path):
+        if not (name.startswith("word/") and name.endswith(".xml")) or "/_rels/" in name:
+            continue
+        if name.split("/")[-1].startswith(("theme", "fontTable", "webSettings")):
+            continue
+        problems += schema_order_violations(read_part(docx_path, name), name)
+    return problems
+
+
+def assert_schema_order(docx_path: Path, baseline: Path | None = None) -> None:
+    """Fail on schema-order violations; with ``baseline`` only violations it lacks count."""
+    problems = docx_schema_violations(docx_path)
+    if baseline is not None:
+        remaining = Counter(problems) - Counter(docx_schema_violations(baseline))
+        problems = list(remaining.elements())
+    assert not problems, f"{docx_path.name}: schema order violations:\n" + "\n".join(problems[:20])
+
+
+@pytest.fixture(autouse=True)
+def _schema_order_guard(tmp_path: Path):
+    """Apply the schema-order check to every .docx a test leaves in its tmp_path."""
+    yield
+    for path in sorted(tmp_path.rglob("*.docx")):
+        if path.name.startswith("."):
+            continue
+        if not zipfile.is_zipfile(path):
+            continue  # deliberately broken inputs
+        # Files derived from the shipped example template are compared against it, so a
+        # pre-existing quirk of that file is not blamed on the code under test.
+        assert_schema_order(path, EXAMPLE_TEMPLATE if path.name.startswith("example") else None)
+
+
+# --------------------------------------------------------------------------------------
+# Synthetic templates
+# --------------------------------------------------------------------------------------
 
 
 def _set_run_font(
@@ -84,8 +216,8 @@ def _apply_lab_table_borders_and_margins(table: Any) -> None:
         f'  <w:right w:w="160" w:type="dxa"/>'
         f"</w:tblCellMar>"
     )
-    tbl_pr.append(borders)
-    tbl_pr.append(margins)
+    ooxml.insert_in_schema_order(tbl_pr, borders, ooxml.TBL_PR_ORDER)
+    ooxml.insert_in_schema_order(tbl_pr, margins, ooxml.TBL_PR_ORDER)
 
 
 def build_synthetic_lab_template(path: Path) -> Path:
@@ -312,14 +444,20 @@ def edge_case_template(tmp_path: Path) -> Path:
 
 @pytest.fixture
 def sample_png(tmp_path: Path) -> Path:
-    return make_test_image(tmp_path / "imgs" / "sample_landscape.png", 800, 450, fmt="png", gray=190)
+    return make_png(tmp_path / "imgs" / "sample_landscape.png", 800, 450, (190, 190, 190))
 
 
 @pytest.fixture
-def sample_jpeg(tmp_path: Path) -> Path:
-    return make_test_image(tmp_path / "imgs" / "nested" / "sample_photo.jpg", 640, 360, fmt="jpeg", gray=160)
+def wide_png(tmp_path: Path) -> Path:
+    """Very wide image: must be scaled down to the usable width."""
+    return make_png(tmp_path / "imgs" / "wide.png", 4000, 600, (90, 140, 200))
 
 
 @pytest.fixture
-def sample_tall_jpeg(tmp_path: Path) -> Path:
-    return make_test_image(tmp_path / "imgs" / "tall_portrait.jpg", 400, 1200, fmt="jpeg", gray=220)
+def tall_png(tmp_path: Path) -> Path:
+    return make_png(tmp_path / "imgs" / "tall.png", 300, 3000, (220, 220, 220))
+
+
+@pytest.fixture
+def sample_bmp(tmp_path: Path) -> Path:
+    return make_bmp(tmp_path / "imgs" / "sample.bmp", 64, 32)

@@ -1,9 +1,8 @@
-"""FastMCP stdio server exposing docx-lab-plugin tools to AI agents."""
+"""MCP stdio server exposing docx-lab-plugin to AI agents (3 tools: inspect / edit / create)."""
 
 from __future__ import annotations
 
 import json
-from pathlib import Path
 from typing import Any
 
 try:
@@ -11,166 +10,88 @@ try:
 except ModuleNotFoundError:  # mcp >= 2.0 renamed FastMCP -> MCPServer
     from mcp.server.mcpserver import MCPServer as FastMCP
 
-from docx_lab_plugin import (
-    audit_docx,
-    convert_to_pdf,
-    fill_docx_inplace,
-    inspect_docx,
-    render_pdf_pages,
-)
+from docx_lab_plugin import create_docx, edit_docx, inspect_docx
 
 mcp = FastMCP("docx-lab-plugin")
 
 
-def _to_json(data: Any) -> str:
-    """Serialize response payloads as readable UTF-8 JSON."""
-    return json.dumps(data, ensure_ascii=False, indent=2, default=str)
+def _json(data: Any) -> str:
+    return json.dumps(data, ensure_ascii=False, indent=1, default=str)
 
 
-@mcp.tool()
-def inspect_docx_template(docx_path: str) -> str:
-    """Inspect a .docx lab report template for fillable slots and WPS diagnostics.
-
-    Scans cover fields (including fragmented runs and multi-slot lines), table
-    section headings, red instructional prompts, cell widths, and WPS layout
-    risks.
-
-    Args:
-        docx_path: Path to the template .docx file.
-
-    Returns:
-        Formatted JSON string containing `file`, `cover_fields`, `table_slots`,
-        and `diagnostics`.
-    """
-    result = inspect_docx(Path(docx_path))
-    return _to_json(result)
-
-
-@mcp.tool()
-def fill_docx_report(
-    template_path: str,
-    payload_json: str,
-    output_path: str,
-    sanitize_wps: bool = True,
-    export_pdf_path: str = "",
-    pdf_engine: str = "auto",
-) -> str:
-    """Fill a .docx lab report template in-place while preserving its OOXML styling.
-
-    Preserves headers, footers, page numbers, table borders, cover underlines,
-    and signature blocks. Optionally applies WPS Office compatibility
-    sanitization and exports directly to PDF.
-
-    Args:
-        template_path: Path to the source template .docx file.
-        payload_json: JSON object string with `cover_fields`, `sections`
-            (`subheading`, `paragraph`, `code`, `image` items), and optional
-            `keep_together_headings`.
-        output_path: Destination path for the filled .docx file.
-        sanitize_wps: Apply 7-point WPS Office compatibility sanitization
-            (default: True).
-        export_pdf_path: Optional destination path to export a PDF after filling.
-        pdf_engine: PDF engine when `export_pdf_path` is set: `auto`, `dxpdf`,
-            or `libreoffice` (default: `auto`).
-
-    Returns:
-        Formatted JSON string summarizing filled fields, sections, inserted
-        images, WPS audit status, and optional PDF export details.
-    """
+def _load(raw: Any, name: str) -> Any:
+    if isinstance(raw, (dict, list)):
+        return raw
     try:
-        payload = json.loads(payload_json)
-    except json.JSONDecodeError as exc:
-        raise ValueError(f"Invalid payload_json: {exc}") from exc
-
-    if not isinstance(payload, dict):
-        raise ValueError("payload_json must decode to a JSON object.")
-
-    out_docx = Path(output_path)
-    result = dict(
-        fill_docx_inplace(
-            Path(template_path),
-            payload,
-            out_docx,
-            sanitize_wps=sanitize_wps,
-        )
-    )
-    result["audit"] = audit_docx(out_docx)
-
-    if export_pdf_path.strip():
-        result["pdf"] = convert_to_pdf(
-            out_docx,
-            Path(export_pdf_path),
-            engine=pdf_engine,
-        )
-
-    return _to_json(result)
+        return json.loads(raw)
+    except (TypeError, json.JSONDecodeError) as exc:
+        raise ValueError(f"{name} is not valid JSON: {exc}") from exc
 
 
 @mcp.tool()
-def audit_docx_wps(docx_path: str) -> str:
-    """Audit a .docx file across 12 OOXML fidelity and WPS Office compatibility checks.
+def inspect_docx_structure(docx_path: str, max_items: int = 400) -> str:
+    """Read a .docx: page setup, default fonts, outline and form slots.
 
-    Checks ZIP/XML well-formedness, media relationships, `w:ulTrailSpace`,
-    cover hard page break, fixed table layout, exact row height clipping,
-    inline image bounds, unique drawing IDs, East Asian font coverage, residual
-    red prompt hints, header/footer integrity, and table borders.
-
-    Args:
-        docx_path: Path to the .docx file to audit.
-
-    Returns:
-        Formatted JSON string with `passed`, `pass_count`, `total_checks`,
-        `checks`, and `issues`.
+    Use the returned indices in edit_docx locators:
+    `{"p": n}` -> {"paragraph_index": n}; `{"table": n}` -> table index for set_cell /
+    add_table_row; `heading` marks heading paragraphs; `form` lists template cover
+    blanks and table sections that `fill_form` can fill.
     """
-    result = audit_docx(Path(docx_path))
-    return _to_json(result)
+    return _json(inspect_docx(docx_path, max_items=max_items))
 
 
 @mcp.tool()
-def convert_docx_to_pdf(
-    docx_path: str,
-    pdf_path: str,
-    engine: str = "auto",
-    preview_dir: str = "",
-    dpi: int = 150,
+def edit_docx_file(
+    input_path: str,
+    operations_json: str,
+    output_path: str = "",
+    overwrite: bool = False,
 ) -> str:
-    """Convert a .docx file to high-fidelity PDF and optionally render PNG previews.
+    """Modify an existing .docx while keeping its formatting (new text copies nearby styles).
 
-    Uses the Rust+Skia `dxpdf` engine by default without requiring Microsoft
-    Word or WPS Office, with automatic LibreOffice headless fallback when
-    `engine="auto"`.
-
-    Args:
-        docx_path: Path to the input .docx file.
-        pdf_path: Destination path for the output .pdf file.
-        engine: Conversion engine: `auto`, `dxpdf`, or `libreoffice`
-            (default: `auto`).
-        preview_dir: Optional directory path to render each PDF page as a PNG
-            for visual verification.
-        dpi: Resolution in DPI for rendered preview PNGs (default: 150).
-
-    Returns:
-        Formatted JSON string containing conversion metadata and optional
-        `preview_pages` paths.
+    operations_json: JSON array, applied in order (all-or-nothing):
+      {"op":"replace_text","find":"旧","replace":"新","regex":false,"count":0,"scope":"all|body|headers_footers"}
+      {"op":"insert","after"|"before":LOC,"blocks":[...]}  or  {"op":"insert","section_end":{"heading":"二、方法"},"blocks":[...]}
+        or {"op":"insert","at":"end","blocks":[...]}; optional "like":LOC to copy formatting from
+      {"op":"replace_paragraph","target":LOC,"text":"..."}  or  {...,"blocks":[...]}
+      {"op":"delete","target":LOC,"through":LOC?}
+      {"op":"set_cell","table":0,"row":1,"col":2,"text":"..."|"blocks":[...],"mode":"replace|append"}
+      {"op":"add_table_row","table":0,"values":["a","b"],"after_row":-1}
+      {"op":"delete_table_row","table":0,"row":3}
+      {"op":"fill_form","cover_fields":{"姓名":"张三"},"sections":{"实验步骤":[blocks]}}
+    LOC: "text contained" | {"text":"..","match":"contains|exact|startswith|regex","occurrence":1}
+         | {"heading":".."} | {"paragraph_index":n} | {"table_index":n}
+    Blocks: {"type":"heading","text":"..","level":1} | {"type":"paragraph","text":"支持 **加粗**","align":"center"}
+         | {"type":"bullet_list"|"numbered_list","items":["a",{"text":"b","items":["b1"]}]}
+         | {"type":"table","rows":[["表头1","表头2"],["a","b"]],"header":true,"col_widths_cm":[3,5]}
+         | {"type":"image","path":"a.png","caption":"图1 ..","width_cm":12} | {"type":"code","text":".."}
+         | {"type":"subheading","text":".."} | {"type":"page_break"}
+    output_path defaults to <name>_edited.docx; writing over the input needs overwrite=true.
     """
-    if dpi <= 0:
-        raise ValueError(f"dpi must be a positive integer, got {dpi}")
+    ops = _load(operations_json, "operations_json")
+    return _json(edit_docx(input_path, ops, output_path or None, overwrite=overwrite))
 
-    out_pdf = Path(pdf_path)
-    result = dict(convert_to_pdf(Path(docx_path), out_pdf, engine=engine))
 
-    if preview_dir.strip():
-        result["preview_pages"] = render_pdf_pages(
-            out_pdf,
-            Path(preview_dir),
-            dpi=dpi,
-        )
+@mcp.tool()
+def create_docx_file(spec_json: str, output_path: str, overwrite: bool = False) -> str:
+    """Create a new .docx from a JSON spec (opens cleanly in Word and WPS).
 
-    return _to_json(result)
+    spec_json: {
+      "page": {"size":"A4","orientation":"portrait","margins_cm":{"top":2.54,"bottom":2.54,"left":3.18,"right":3.18}},
+      "font": {"east_asia":"宋体","latin":"Times New Roman","size_pt":12,"line_spacing":1.5,"first_line_indent":true},
+      "heading_font": {"east_asia":"黑体"},
+      "header": "页眉", "page_numbers": "第 {PAGE} 页 / 共 {NUMPAGES} 页",
+      "properties": {"title":"..","author":".."},
+      "blocks": [ {"type":"title","text":".."}, {"type":"heading","text":"一、..","level":1}, ... ]
+    }
+    Block types are the same as in edit_docx_file. Relative image paths resolve against the
+    current working directory; prefer absolute paths.
+    """
+    spec = _load(spec_json, "spec_json")
+    return _json(create_docx(spec, output_path, overwrite=overwrite))
 
 
 def main() -> None:
-    """Run the docx-lab-plugin FastMCP stdio server."""
     mcp.run()
 
 

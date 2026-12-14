@@ -1,7 +1,7 @@
 {
   "name": "docx-lab-plugin",
   "interface": {
-    "displayName": "Lab Report DOCX & PDF"
+    "displayName": "DOCX Lab"
   },
   "plugins": [
     {

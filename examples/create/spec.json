@@ -1,0 +1,19 @@
+{
+  "page": {"size": "A4", "orientation": "portrait"},
+  "font": {"east_asia": "宋体", "latin": "Times New Roman", "size_pt": 12, "line_spacing": 1.5},
+  "header": "示例科技有限公司",
+  "page_numbers": "第 {PAGE} 页 共 {NUMPAGES} 页",
+  "properties": {"title": "2026 年度工作总结", "author": "示例"},
+  "blocks": [
+    {"type": "title", "text": "2026 年度工作总结"},
+    {"type": "heading", "text": "一、工作概况", "level": 1},
+    {"type": "paragraph", "text": "本年度部门共完成项目 **12** 个，较上年增长 20%，客户满意度保持在 95% 以上。"},
+    {"type": "bullet_list", "items": ["完成核心系统升级", {"text": "推进数据治理", "items": ["主数据梳理", "质量监控上线"]}, "建立月度复盘机制"]},
+    {"type": "heading", "text": "二、关键指标", "level": 1},
+    {"type": "table", "rows": [["指标", "目标", "实际", "完成率"], ["营收（万元）", "1000", "1180", "118%"], ["新客户（家）", "50", "62", "124%"]], "col_widths_cm": [4.5, 3, 3, 3]},
+    {"type": "heading", "text": "三、下一步计划", "level": 1},
+    {"type": "numbered_list", "items": ["一季度完成新平台试点", "二季度全面推广", "下半年开展效果评估"]},
+    {"type": "paragraph", "text": "示例科技有限公司", "align": "right", "first_line_indent": false},
+    {"type": "paragraph", "text": "2026 年 12 月 14 日", "align": "right", "first_line_indent": false}
+  ]
+}

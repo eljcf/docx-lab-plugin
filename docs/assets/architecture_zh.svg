@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="960" height="236" viewBox="0 0 960 236" fill="none" role="img" aria-label="docx-lab-plugin 工作原理：原始模板 -> 槽位扫描 -> 原位填充与 WPS 清洗 -> 12 项审计与免 Word PDF 出图">
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="236" viewBox="0 0 960 236" fill="none" role="img" aria-label="docx-lab-plugin 架构：读取结构 inspect_docx -> 原位修改 edit_docx / 按需新建 create_docx -> Word 与 WPS 零报错 .docx">
   <defs>
     <linearGradient id="dl_zh_rail" x1="120" y1="76" x2="840" y2="76" gradientUnits="userSpaceOnUse">
       <stop offset="0%" stop-color="#CBD5E1"/>
@@ -30,57 +30,53 @@
   <line x1="120" y1="76" x2="840" y2="76" stroke="url(#dl_zh_rail)" stroke-width="2" stroke-linecap="round"/>
 
   <path d="M236 71.5 L241.5 76 L236 80.5" stroke="#93C5FD" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M476 71.5 L481.5 76 L476 80.5" stroke="#60A5FA" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="480" cy="76" r="3.5" fill="#FFFFFF" stroke="#60A5FA" stroke-width="1.8"/>
   <path d="M716 71.5 L721.5 76 L716 80.5" stroke="#34D399" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
 
-  <!-- 01 · INPUT -->
+  <!-- 01 · INSPECT -->
   <g transform="translate(92, 48)" filter="url(#dl_zh_shadow)">
     <rect width="56" height="56" rx="16" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.2"/>
-    <!-- Minimalist document frame glyph -->
-    <path d="M20 16 H31 L37 22 V39 C37 40.1 36.1 41 35 41 H20 C18.9 41 18 40.1 18 39 V18 C18 16.9 18.9 16 20 16 Z" stroke="#475569" stroke-width="2" stroke-linejoin="round"/>
-    <line x1="23" y1="27" x2="32" y2="27" stroke="#94A3B8" stroke-width="1.9" stroke-linecap="round"/>
-    <line x1="23" y1="33" x2="30" y2="33" stroke="#94A3B8" stroke-width="1.9" stroke-linecap="round"/>
+    <circle cx="26.5" cy="26.5" r="8.5" stroke="#475569" stroke-width="2.1"/>
+    <path d="M33 33 L39 39" stroke="#475569" stroke-width="2.2" stroke-linecap="round"/>
+    <circle cx="26.5" cy="26.5" r="2.1" fill="#94A3B8"/>
   </g>
-  <text x="120" y="130" text-anchor="middle" class="mono" font-size="11" font-weight="600" fill="#94A3B8" letter-spacing="0.08em">01 · TEMPLATE</text>
-  <text x="120" y="156" text-anchor="middle" class="f" font-size="16" font-weight="650" fill="#0F172A">原始实验模板</text>
-  <text x="120" y="179" text-anchor="middle" class="f" font-size="12.5" fill="#64748B">保留页眉、边框与签字栏</text>
-  <text x="120" y="201" text-anchor="middle" class="mono" font-size="11" fill="#94A3B8">template.docx</text>
+  <text x="120" y="130" text-anchor="middle" class="mono" font-size="11" font-weight="600" fill="#64748B" letter-spacing="0.08em">01 · INSPECT</text>
+  <text x="120" y="156" text-anchor="middle" class="f" font-size="16" font-weight="650" fill="#0F172A">读取文档结构</text>
+  <text x="120" y="179" text-anchor="middle" class="f" font-size="12.5" fill="#64748B">页设、段落表格大纲与表单槽</text>
+  <text x="120" y="201" text-anchor="middle" class="mono" font-size="11" fill="#94A3B8">inspect_docx()</text>
 
-  <!-- 02 · INSPECT -->
+  <!-- 02 · EDIT IN PLACE -->
   <g transform="translate(332, 48)" filter="url(#dl_zh_shadow)">
     <rect width="56" height="56" rx="16" fill="url(#dl_zh_blue)" stroke="#BFDBFE" stroke-width="1.2"/>
-    <!-- Precision slot scan lens glyph -->
-    <circle cx="26.5" cy="26.5" r="8.5" stroke="#2563EB" stroke-width="2.2"/>
-    <path d="M33 33 L39 39" stroke="#2563EB" stroke-width="2.3" stroke-linecap="round"/>
-    <circle cx="26.5" cy="26.5" r="2.2" fill="#60A5FA"/>
-  </g>
-  <text x="360" y="130" text-anchor="middle" class="mono" font-size="11" font-weight="600" fill="#3B82F6" letter-spacing="0.08em">02 · INSPECT</text>
-  <text x="360" y="156" text-anchor="middle" class="f" font-size="16" font-weight="650" fill="#0F172A">槽位扫描与体检</text>
-  <text x="360" y="179" text-anchor="middle" class="f" font-size="12.5" fill="#64748B">识别多槽封面、红字格与净宽</text>
-  <text x="360" y="201" text-anchor="middle" class="mono" font-size="11" fill="#94A3B8">inspect_docx()</text>
-
-  <!-- 03 · FILL & SANITIZE -->
-  <g transform="translate(572, 48)" filter="url(#dl_zh_shadow)">
-    <rect width="56" height="56" rx="16" fill="url(#dl_zh_blue)" stroke="#BFDBFE" stroke-width="1.2"/>
-    <!-- Layered in-place precision patch glyph -->
     <rect x="17" y="17" width="16" height="20" rx="4" stroke="#60A5FA" stroke-width="2"/>
     <rect x="23" y="21" width="16" height="20" rx="4" fill="#EFF6FF" stroke="#2563EB" stroke-width="2.1"/>
     <line x1="27" y1="28.5" x2="35" y2="28.5" stroke="#2563EB" stroke-width="2" stroke-linecap="round"/>
     <line x1="27" y1="33.5" x2="33" y2="33.5" stroke="#60A5FA" stroke-width="2" stroke-linecap="round"/>
   </g>
-  <text x="600" y="130" text-anchor="middle" class="mono" font-size="11" font-weight="600" fill="#3B82F6" letter-spacing="0.08em">03 · PATCH &amp; WPS</text>
-  <text x="600" y="156" text-anchor="middle" class="f" font-size="16" font-weight="650" fill="#0F172A">原位填充与清洗</text>
-  <text x="600" y="179" text-anchor="middle" class="f" font-size="12.5" fill="#64748B">克隆样式 DNA · 7 项 WPS 修复</text>
-  <text x="600" y="201" text-anchor="middle" class="mono" font-size="11" fill="#94A3B8">fill_docx_inplace()</text>
+  <text x="360" y="130" text-anchor="middle" class="mono" font-size="11" font-weight="600" fill="#3B82F6" letter-spacing="0.08em">02 · EDIT</text>
+  <text x="360" y="156" text-anchor="middle" class="f" font-size="16" font-weight="650" fill="#0F172A">保留原排版修改</text>
+  <text x="360" y="179" text-anchor="middle" class="f" font-size="12.5" fill="#64748B">8 类操作 · 自动克隆邻段样式</text>
+  <text x="360" y="201" text-anchor="middle" class="mono" font-size="11" fill="#94A3B8">edit_docx()</text>
 
-  <!-- 04 · AUDIT & PDF -->
+  <!-- 03 · CREATE -->
+  <g transform="translate(572, 48)" filter="url(#dl_zh_shadow)">
+    <rect width="56" height="56" rx="16" fill="url(#dl_zh_blue)" stroke="#BFDBFE" stroke-width="1.2"/>
+    <path d="M20 16 H31 L37 22 V39 C37 40.1 36.1 41 35 41 H20 C18.9 41 18 40.1 18 39 V18 C18 16.9 18.9 16 20 16 Z" fill="#EFF6FF" stroke="#2563EB" stroke-width="2" stroke-linejoin="round"/>
+    <line x1="27.5" y1="25" x2="27.5" y2="33" stroke="#2563EB" stroke-width="2.1" stroke-linecap="round"/>
+    <line x1="23.5" y1="29" x2="31.5" y2="29" stroke="#2563EB" stroke-width="2.1" stroke-linecap="round"/>
+  </g>
+  <text x="600" y="130" text-anchor="middle" class="mono" font-size="11" font-weight="600" fill="#3B82F6" letter-spacing="0.08em">03 · CREATE</text>
+  <text x="600" y="156" text-anchor="middle" class="f" font-size="16" font-weight="650" fill="#0F172A">按需求直接新建</text>
+  <text x="600" y="179" text-anchor="middle" class="f" font-size="12.5" fill="#64748B">零模板库 · 10 类标准内容块</text>
+  <text x="600" y="201" text-anchor="middle" class="mono" font-size="11" fill="#94A3B8">create_docx()</text>
+
+  <!-- 04 · WORD & WPS -->
   <g transform="translate(812, 48)" filter="url(#dl_zh_shadow_g)">
     <rect width="56" height="56" rx="16" fill="url(#dl_zh_emerald)"/>
-    <!-- Crisp verification checkmark + export glyph -->
     <path d="M19 28.5 L25.2 34.5 L37.5 22" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
   </g>
-  <text x="840" y="130" text-anchor="middle" class="mono" font-size="11" font-weight="600" fill="#059669" letter-spacing="0.08em">04 · AUDIT &amp; PDF</text>
-  <text x="840" y="156" text-anchor="middle" class="f" font-size="16" font-weight="650" fill="#0F172A">审计与免 Word 出图</text>
-  <text x="840" y="179" text-anchor="middle" class="f" font-size="12.5" fill="#64748B">12 项审计 · dxpdf 导出 PDF</text>
-  <text x="840" y="201" text-anchor="middle" class="mono" font-size="11" fill="#059669">12/12 PASS · PDF / PNG</text>
+  <text x="840" y="130" text-anchor="middle" class="mono" font-size="11" font-weight="600" fill="#059669" letter-spacing="0.08em">04 · WORD &amp; WPS</text>
+  <text x="840" y="156" text-anchor="middle" class="f" font-size="16" font-weight="650" fill="#0F172A">合规原子落盘</text>
+  <text x="840" y="179" text-anchor="middle" class="f" font-size="12.5" fill="#64748B">仅修正改动处 · 严格 ECMA-376</text>
+  <text x="840" y="201" text-anchor="middle" class="mono" font-size="11" fill="#059669">Clean .docx · 零报错</text>
 </svg>

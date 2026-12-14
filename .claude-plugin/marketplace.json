@@ -5,13 +5,13 @@
     "url": "https://github.com/eljcf"
   },
   "metadata": {
-    "description": "In-place OOXML lab report template filler with 7-point WPS Office compatibility sanitization, 12-point automated auditing, and Word-free Rust dxpdf PDF rendering."
+    "description": "Edit existing .docx files in place (keeping their layout) or create new ones from JSON; output opens cleanly in Microsoft Word and WPS Office."
   },
   "plugins": [
     {
       "name": "docx-lab-plugin",
-      "description": "In-place OOXML lab report template filler with 7-point WPS Office compatibility sanitization, 12-point automated auditing, and Word-free Rust dxpdf PDF rendering.",
-      "version": "0.1.1",
+      "description": "Edit existing .docx files in place (keeping their layout) or create new ones from JSON; output opens cleanly in Microsoft Word and WPS Office.",
+      "version": "0.2.0",
       "author": {
         "name": "eljcf",
         "url": "https://github.com/eljcf"

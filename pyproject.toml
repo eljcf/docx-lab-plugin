@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "docx-lab-plugin"
-version = "0.1.1"
-description = "In-place DOCX lab report editor with WPS Office compatibility sanitization and Rust+Skia (dxpdf) PDF conversion."
+version = "0.2.0"
+description = "Read, edit in place and create .docx files that open cleanly in Microsoft Word and WPS Office (MCP server + CLI)."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.10"
@@ -16,8 +16,6 @@ keywords = [
     "docx",
     "word",
     "wps",
-    "pdf",
-    "dxpdf",
     "ooxml",
     "lab-report",
     "mcp",
@@ -39,17 +37,12 @@ classifiers = [
 dependencies = [
     "python-docx>=1.1.0",
     "lxml>=5.0.0",
-    "dxpdf>=0.8.0",
     "mcp>=1.2.0",
 ]
 
 [project.optional-dependencies]
-preview = [
-    "pymupdf>=1.24.0",
-]
 dev = [
     "pytest>=8.0.0",
-    "pymupdf>=1.24.0",
 ]
 
 [project.scripts]
@@ -63,6 +56,4 @@ packages = ["src/docx_lab_plugin"]
 testpaths = ["tests"]
 filterwarnings = [
     "error::FutureWarning",
-    "ignore:builtin type SwigPy:DeprecationWarning",
-    "ignore:builtin type swigvarlink:DeprecationWarning",
 ]

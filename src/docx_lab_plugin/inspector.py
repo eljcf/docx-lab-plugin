@@ -1,295 +1,229 @@
-"""Template inspector for extracting fillable cover slots, table sections, and WPS diagnostics."""
+"""Read the structure of a ``.docx`` so an agent knows where and how to edit it.
+
+Returns page setup, default fonts, a compact outline (headings, body paragraphs, tables
+with cell previews) and — when present — template form slots (cover blanks and table
+sections) usable by the ``fill_form`` edit operation. Indices match the editor locators.
+"""
 
 from __future__ import annotations
 
-import re
 from pathlib import Path
 from typing import Any
 
-from docx import Document
 from docx.oxml.ns import qn
 
-from .sanitizer import (
-    get_cell_usable_width_emu,
-    has_hard_page_break_before_first_table,
-    is_red_color_hex,
+from .blocks import StyleIndex
+from .form import BLANK_CHARS, LABEL_RE, cover_paragraphs, normalize_key
+from .ooxml import (
+    W_DRAWING,
+    W_P,
+    W_PPR,
+    W_RPR,
+    W_SECTPR,
+    W_TBL,
+    W_TC,
+    W_TR,
+    iter_story_roots,
+    open_document,
+    paragraph_text,
+    run_is_red,
 )
 
-# Matches Chinese/mixed labels (2..20 chars) or multi-word English labels followed by a colon,
-# excluding URLs (http://) and numeric timestamps (10:30) and single-char footnotes (注：).
-LABEL_RE = re.compile(
-    r"((?:[A-Za-z][A-Za-z0-9_-]*(?: [A-Za-z0-9_-]+){1,3})"
-    r"|(?:[\u4e00-\u9fa5A-Za-z][\u4e00-\u9fa5A-Za-z0-9_-]{1,19}))[：:](?![/\\])"
-)
-
-_BLANK_SLOT_CHARS = " \t\r\n\u00a0\u3000_"
+_EMU_PER_CM = 360000.0
 
 
-def _is_red_run(run: Any) -> bool:
-    r_pr = run._r.find(qn("w:rPr"))
-    if r_pr is None:
-        return False
-    col = r_pr.find(qn("w:color"))
-    if col is None:
-        return False
-    return is_red_color_hex(col.get(qn("w:val")))
+def _clip(text: str, limit: int) -> str:
+    text = " ".join(text.split())
+    return text if len(text) <= limit else text[: limit - 1] + "…"
 
 
-def _iter_cover_paragraphs(doc: Any) -> list[tuple[int, Any]]:
-    """Return ``(paragraph_index, Paragraph)`` for top-level paragraphs before the first table."""
-    body_el = doc.element.body
-    cover_p_elements: set[Any] = set()
-    for child in body_el:
-        if child.tag == qn("w:tbl"):
+def _cm(length: Any) -> float | None:
+    return round(int(length) / _EMU_PER_CM, 2) if length is not None else None
+
+
+def _default_font(doc: Any) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    styles_el = doc.styles.element
+    r_pr = styles_el.find(f"{qn('w:docDefaults')}/{qn('w:rPrDefault')}/{W_RPR}")
+    normal = None
+    for st in styles_el.findall(qn("w:style")):
+        if st.get(qn("w:type")) == "paragraph" and st.get(qn("w:default")) in ("1", "true"):
+            normal = st.find(W_RPR)
             break
-        if child.tag == qn("w:p"):
-            cover_p_elements.add(child)
-
-    result: list[tuple[int, Any]] = []
-    for idx, para in enumerate(doc.paragraphs):
-        if para._p in cover_p_elements:
-            result.append((idx, para))
-    return result
-
-
-def _extract_cover_fields_from_paragraph(p_idx: int, paragraph: Any) -> list[dict[str, Any]]:
-    """Parse one cover paragraph into structured label/value slots.
-
-    Handles fragmented runs (e.g. ``['专', '业：', '     ']``), multi-slot lines
-    (e.g. ``报告人：___ 学号：___ 班级：___``), and labels with or without underline runs.
-    """
-    raw_text = paragraph.text
-    if "：" not in raw_text and ":" not in raw_text:
-        return []
-
-    runs = paragraph.runs
-    fields: list[dict[str, Any]] = []
-
-    if runs:
-        # Coalesce adjacent runs by underline flag
-        segments: list[tuple[bool, str]] = []
-        for run in runs:
-            is_ul = bool(run.underline)
-            txt = run.text or ""
-            if segments and segments[-1][0] == is_ul:
-                segments[-1] = (is_ul, segments[-1][1] + txt)
-            else:
-                segments.append((is_ul, txt))
-
-        # Handle legacy .doc templates where the colon is trapped at the start of an
-        # underlined value run (e.g. ['学院', '：        '] instead of ['学院：', '        ']).
-        for seg_idx in range(len(segments) - 1):
-            is_ul, seg_text = segments[seg_idx]
-            next_is_ul, next_text = segments[seg_idx + 1]
-            if (not is_ul) and next_is_ul and next_text:
-                if (
-                    next_text[0] in ("：", ":")
-                    and not next_text.startswith(("://", ":\\"))
-                    and seg_text.rstrip()
-                    and seg_text.rstrip()[-1] not in ("：", ":")
-                ):
-                    segments[seg_idx] = (False, seg_text + next_text[0])
-                    segments[seg_idx + 1] = (True, next_text[1:])
-
-        for seg_idx, (is_ul, seg_text) in enumerate(segments):
-            if is_ul:
-                continue
-            matches = list(LABEL_RE.finditer(seg_text))
-            for m_idx, match in enumerate(matches):
-                label = match.group(1).strip()
-                is_last_in_seg = m_idx == len(matches) - 1
-                trailing_after_colon = (
-                    seg_text[match.end() :]
-                    if is_last_in_seg
-                    else seg_text[match.end() : matches[m_idx + 1].start()]
-                )
-
-                has_underline = False
-                if (
-                    is_last_in_seg
-                    and seg_idx + 1 < len(segments)
-                    and segments[seg_idx + 1][0]
-                    and trailing_after_colon.strip(_BLANK_SLOT_CHARS) == ""
-                ):
-                    raw_val = segments[seg_idx + 1][1]
-                    has_underline = True
-                else:
-                    raw_val = trailing_after_colon
-
-                cleaned_val = raw_val.strip(_BLANK_SLOT_CHARS)
-                fields.append(
-                    {
-                        "label": label,
-                        "current_value": cleaned_val,
-                        "is_empty": cleaned_val == "",
-                        "has_underline": has_underline,
-                        "paragraph_index": p_idx,
-                        "slot_index": len(fields),
-                        "multi_slot_line": False,
-                        "run_count": len(runs),
-                        "raw_text": raw_text,
-                    }
-                )
-    else:
-        matches = list(LABEL_RE.finditer(raw_text))
-        for m_idx, match in enumerate(matches):
-            label = match.group(1).strip()
-            end_pos = matches[m_idx + 1].start() if m_idx + 1 < len(matches) else len(raw_text)
-            raw_val = raw_text[match.end() : end_pos]
-            cleaned_val = raw_val.strip(_BLANK_SLOT_CHARS)
-            fields.append(
-                {
-                    "label": label,
-                    "current_value": cleaned_val,
-                    "is_empty": cleaned_val == "",
-                    "has_underline": False,
-                    "paragraph_index": p_idx,
-                    "slot_index": len(fields),
-                    "multi_slot_line": False,
-                    "run_count": 0,
-                    "raw_text": raw_text,
-                }
+    for src in (r_pr, normal):
+        if src is None:
+            continue
+        fonts = src.find(qn("w:rFonts"))
+        if fonts is not None:
+            ea = fonts.get(qn("w:eastAsia")) or (
+                f"theme:{fonts.get(qn('w:eastAsiaTheme'))}" if fonts.get(qn("w:eastAsiaTheme")) else None
             )
+            la = fonts.get(qn("w:ascii")) or (
+                f"theme:{fonts.get(qn('w:asciiTheme'))}" if fonts.get(qn("w:asciiTheme")) else None
+            )
+            if ea:
+                out["east_asia"] = ea
+            if la:
+                out["latin"] = la
+        sz = src.find(qn("w:sz"))
+        if sz is not None and (sz.get(qn("w:val")) or "").isdigit():
+            out["size_pt"] = int(sz.get(qn("w:val"))) / 2
+    return out
 
-    if len(fields) > 1:
-        for item in fields:
-            item["multi_slot_line"] = True
 
+def _cover_fields(doc: Any) -> list[dict[str, Any]]:
+    fields: list[dict[str, Any]] = []
+    for para in cover_paragraphs(doc):
+        text = para.text
+        if "：" not in text and ":" not in text:
+            continue
+        # Merge runs into (underlined?, text) segments, lifting colons trapped in underlines.
+        segs: list[list[Any]] = []
+        for run in para.runs:
+            ul = bool(run.underline)
+            if segs and segs[-1][0] == ul:
+                segs[-1][1] += run.text or ""
+            else:
+                segs.append([ul, run.text or ""])
+        for i in range(len(segs) - 1):
+            if (
+                not segs[i][0]
+                and segs[i + 1][0]
+                and segs[i + 1][1][:1] in ("：", ":")
+                and segs[i][1].rstrip()
+                and segs[i][1].rstrip()[-1] not in "：:"
+            ):
+                segs[i][1] += segs[i + 1][1][0]
+                segs[i + 1][1] = segs[i + 1][1][1:]
+        for i, (ul, seg) in enumerate(segs):
+            if ul:
+                continue
+            matches = list(LABEL_RE.finditer(seg))
+            for j, m in enumerate(matches):
+                last = j == len(matches) - 1
+                tail = seg[m.end():] if last else seg[m.end(): matches[j + 1].start()]
+                if last and i + 1 < len(segs) and segs[i + 1][0] and tail.strip(BLANK_CHARS) == "":
+                    value, underline = segs[i + 1][1], True
+                else:
+                    value, underline = tail, False
+                fields.append({
+                    "label": m.group(1).strip(),
+                    "value": value.strip(BLANK_CHARS),
+                    "underlined": underline,
+                })
     return fields
 
 
-def inspect_docx(docx_path: str | Path) -> dict[str, Any]:
-    """Inspect a ``.docx`` template for cover fields, table slots, and WPS diagnostics.
-
-    Args:
-        docx_path: Path to an existing ``.docx`` file.
-
-    Returns:
-        JSON-serializable dictionary with keys:
-        ``file``, ``cover_fields``, ``table_slots``, ``diagnostics``.
-    """
-    path = Path(docx_path)
-    if not path.is_file():
-        raise FileNotFoundError(f"DOCX file not found: {path}")
-
-    doc = Document(str(path))
-    cover_fields: list[dict[str, Any]] = []
-    table_slots: list[dict[str, Any]] = []
-    diagnostics: list[str] = []
-
-    # 1. Scan cover paragraphs before first table
-    for p_idx, para in _iter_cover_paragraphs(doc):
-        cover_fields.extend(_extract_cover_fields_from_paragraph(p_idx, para))
-
-    # 2. Check settings.xml for w:ulTrailSpace
-    settings_el = doc.settings.element
-    compat = settings_el.find(qn("w:compat"))
-    has_ul_trail = compat is not None and compat.find(qn("w:ulTrailSpace")) is not None
-    if not has_ul_trail:
-        diagnostics.append(
-            "Missing w:ulTrailSpace in settings.xml (underlined trailing spaces may collapse in WPS)"
-        )
-
-    # 3. Scan tables for fillable cells, headings, exact row heights, usable widths, and fixed layout
-    for t_idx, tbl in enumerate(doc.tables):
-        tbl_pr = tbl._tbl.find(qn("w:tblPr"))
-        tbl_layout = tbl_pr.find(qn("w:tblLayout")) if tbl_pr is not None else None
-        if tbl_layout is None or tbl_layout.get(qn("w:type")) != "fixed":
-            diagnostics.append(
-                f"Table {t_idx}: missing w:tblLayout='fixed' (WPS column drift risk)"
-            )
-
-        seen_tcs: set[Any] = set()
-        for r_idx, row in enumerate(tbl.rows):
-            tr_pr = row._tr.find(qn("w:trPr"))
-            has_exact_height = False
-            row_height_dxa: int | None = None
-            if tr_pr is not None:
-                tr_h = tr_pr.find(qn("w:trHeight"))
-                if tr_h is not None:
-                    if tr_h.get(qn("w:hRule")) == "exact":
-                        has_exact_height = True
-                    val_str = tr_h.get(qn("w:val"))
-                    if val_str and val_str.isdigit():
-                        row_height_dxa = int(val_str)
-
-            unique_cells_in_row = []
-            for c_idx, cell in enumerate(row.cells):
-                tc_el = cell._tc
-                if tc_el in seen_tcs:
+def _table_sections(doc: Any) -> list[dict[str, Any]]:
+    out = []
+    for t_idx, tbl in enumerate(doc.element.body.findall(W_TBL)):
+        for r_idx, tr in enumerate(tbl.findall(W_TR)):
+            for c_idx, tc in enumerate(tr.findall(W_TC)):
+                paras = tc.findall(W_P)
+                if not paras:
                     continue
-                seen_tcs.add(tc_el)
-                unique_cells_in_row.append((c_idx, cell))
+                heading = paragraph_text(paras[0]).strip()
+                if not heading:
+                    continue
+                hints = [
+                    paragraph_text(p).strip()
+                    for p in paras
+                    if any(run_is_red(r) for r in p.iter(qn("w:r")))
+                ]
+                if not (heading.endswith(("：", ":")) or hints):
+                    continue
+                body = [paragraph_text(p).strip() for p in paras[1:] if paragraph_text(p).strip()]
+                out.append({
+                    "table": t_idx,
+                    "row": r_idx,
+                    "col": c_idx,
+                    "heading": normalize_key(heading),
+                    "hint": _clip(" ".join(h for h in hints if h), 80) if hints else "",
+                    "empty": not [b for b in body if b not in hints],
+                })
+    return out
 
-            is_single_cell_row = len(unique_cells_in_row) == 1
 
-            for c_idx, cell in unique_cells_in_row:
-                paras = cell.paragraphs
-                heading = paras[0].text.strip() if paras else ""
-                section_key = heading.rstrip("：: \t\u3000")
+def inspect_docx(docx_path: str | Path, *, max_items: int = 400, text_limit: int = 120) -> dict[str, Any]:
+    """Summarize ``docx_path``: page setup, fonts, outline, headers/footers and form slots."""
+    path = Path(docx_path).expanduser()
+    doc = open_document(path)
+    styles = StyleIndex(doc)
+    body = doc.element.body
 
-                red_hints: list[dict[str, Any]] = []
-                non_red_body_lines: list[str] = []
-                for p_i, p in enumerate(paras):
-                    p_txt = p.text.strip()
-                    has_red = any(_is_red_run(r) for r in p.runs)
-                    if has_red and p_txt:
-                        red_hints.append({"p_index": p_i, "text": p_txt})
-                    elif p_i > 0 and p_txt:
-                        non_red_body_lines.append(p_txt)
+    sections = []
+    for sec in doc.sections:
+        sections.append({
+            "page_cm": [_cm(sec.page_width), _cm(sec.page_height)],
+            "orientation": "landscape" if (sec.page_width or 0) > (sec.page_height or 0) else "portrait",
+            "margins_cm": {k: _cm(getattr(sec, f"{k}_margin")) for k in ("top", "bottom", "left", "right")},
+        })
 
-                is_empty_body = (
-                    (not non_red_body_lines and not red_hints)
-                    and (
-                        heading == ""
-                        or heading.endswith(("：", ":"))
-                        or is_single_cell_row
-                        or (row_height_dxa is not None and row_height_dxa >= 850)
-                    )
-                )
-                fillable = bool(red_hints) or is_empty_body
-                is_section_cell = fillable or heading.endswith(("：", ":"))
+    outline: list[dict[str, Any]] = []
+    p_idx = t_idx = 0
+    truncated = False
+    for child in body:
+        if child.tag == W_P:
+            text = paragraph_text(child).strip()
+            images = sum(1 for _ in child.iter(W_DRAWING))
+            brk = child.find(f"{W_PPR}/{W_SECTPR}") is not None
+            if text or images or brk:
+                if len(outline) < max_items:
+                    item: dict[str, Any] = {"p": p_idx}
+                    if text:
+                        item["text"] = _clip(text, text_limit)
+                    level = styles.heading_level(child)
+                    if level is not None:
+                        item["heading"] = level
+                    name = styles.style_name(child)
+                    if name and name != "Normal":
+                        item["style"] = name
+                    if images:
+                        item["images"] = images
+                    if child.find(f"{W_PPR}/{qn('w:numPr')}") is not None:
+                        item["list"] = True
+                    if brk:
+                        item["section_break"] = True
+                    outline.append(item)
+                else:
+                    truncated = True
+            p_idx += 1
+        elif child.tag == W_TBL:
+            rows = child.findall(W_TR)
+            if len(outline) < max_items:
+                preview = [[_clip(paragraph_text(tc), 40) for tc in tr.findall(W_TC)] for tr in rows[:8]]
+                item = {
+                    "table": t_idx,
+                    "rows": len(rows),
+                    "cols": max((len(r) for r in preview), default=0),
+                    "cells": preview,
+                }
+                if len(rows) > 8:
+                    item["more_rows"] = len(rows) - 8
+                outline.append(item)
+            else:
+                truncated = True
+            t_idx += 1
 
-                if is_section_cell:
-                    usable_cm = round(get_cell_usable_width_emu(tbl, cell) / 360000.0, 2)
-                    table_slots.append(
-                        {
-                            "table_index": t_idx,
-                            "row_index": r_idx,
-                            "col_index": c_idx,
-                            "heading": heading,
-                            "section_key": section_key,
-                            "fillable": fillable,
-                            "is_empty_body": is_empty_body,
-                            "red_hints": red_hints,
-                            "has_exact_height": has_exact_height,
-                            "usable_width_cm": usable_cm,
-                        }
-                    )
+    hf: list[str] = []
+    for root in list(iter_story_roots(doc))[1:]:
+        txt = " ".join(paragraph_text(p).strip() for p in root.iter(W_P)).strip()
+        if txt and txt not in hf:
+            hf.append(_clip(txt, text_limit))
 
-                if has_exact_height and (
-                    fillable
-                    or len(paras) >= 2
-                    or len(cell.text.strip()) > 60
-                    or bool(cell._tc.findall(f".//{qn('w:drawing')}"))
-                ):
-                    label_desc = heading or f"col {c_idx}"
-                    diagnostics.append(
-                        f"Table {t_idx} Row {r_idx} ({label_desc}): "
-                        f"hRule='exact' will clip inserted text/images in WPS"
-                    )
-
-    # 4. Check hard page break between cover and first table
-    has_cover, has_hard_break = has_hard_page_break_before_first_table(doc.element.body)
-    if has_cover and not has_hard_break:
-        diagnostics.append(
-            "Missing hard page break between cover and first table "
-            "(risk of first table leaking onto Page 1)"
-        )
-
-    return {
+    result: dict[str, Any] = {
         "file": str(path),
-        "cover_fields": cover_fields,
-        "table_slots": table_slots,
-        "diagnostics": diagnostics,
+        "sections": sections,
+        "default_font": _default_font(doc),
+        "paragraphs": p_idx,
+        "tables": t_idx,
+        "outline": outline,
+        "headers_footers": hf,
     }
+    if truncated:
+        result["truncated"] = True
+    cover = _cover_fields(doc)
+    table_sections = _table_sections(doc)
+    if cover or table_sections:
+        result["form"] = {"cover_fields": cover, "table_sections": table_sections}
+    return result
